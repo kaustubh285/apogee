@@ -1,0 +1,199 @@
+import AppKit
+import SwiftUI
+
+/// Owns the panel and decides when the notch opens and closes.
+///
+/// Behavior:
+/// - Hover over the notch: opens after a short hover-intent delay.
+/// - Move the cursor away: closes, unless it was opened with the hotkey ("pinned").
+/// - Hotkey (⌃⌥Space): toggles, and when opening focuses the panel for typing.
+/// - Escape or a click outside: closes.
+@MainActor
+final class NotchController {
+    private var geometry: NotchGeometry
+    private let viewModel: NotchViewModel
+    private let systemMonitor = SystemMonitor()
+    private let sensorMonitor = SensorMonitor()
+    private let noteStore = NoteStore()
+    private let panel: NotchPanel
+
+    private var monitors: [Any] = []
+    private var hoverWork: DispatchWorkItem?
+    private var pinned = false
+
+    /// Extra slack around the notch/open shape so the cursor does not have to be pixel exact.
+    private let hoverSlack: CGFloat = 8
+    private let openDelay: TimeInterval = 0.12
+    private let closeDelay: TimeInterval = 0.25
+
+    /// The panel is the open size plus room for the spring overshoot, shadow and glow.
+    private var canvasSize: CGSize {
+        CGSize(width: viewModel.openSize.width + 80, height: viewModel.openSize.height + 60)
+    }
+
+    init() {
+        let screen = NotchGeometry.preferredScreen()!
+        geometry = NotchGeometry(screen: screen)
+        viewModel = NotchViewModel(closedSize: geometry.notchSize)
+
+        panel = NotchPanel(frame: .zero)
+        let host = NSHostingView(rootView: NotchView(viewModel: viewModel, systemMonitor: systemMonitor, sensors: sensorMonitor, notes: noteStore))
+        host.sizingOptions = []
+        panel.contentView = host
+        reposition()
+    }
+
+    func show() {
+        panel.orderFrontRegardless()
+        systemMonitor.start()
+        sensorMonitor.start()
+        installMonitors()
+        NotificationCenter.default.addObserver(
+            forName: NSApplication.didChangeScreenParametersNotification,
+            object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.screenChanged() }
+        }
+    }
+
+    // MARK: Open / close
+
+    func toggleFromHotKey() {
+        if viewModel.isOpen {
+            close()
+        } else {
+            pinned = true
+            open()
+            NSApp.activate()
+            panel.makeKey()
+            // Focuses the text input of the current tab (Capture field or Notes).
+            viewModel.focusRequest += 1
+        }
+    }
+
+    private func open() {
+        cancelHoverWork()
+        guard !viewModel.isOpen else { return }
+        withAnimation(NotchViewModel.openAnimation) { viewModel.state = .open }
+        panel.ignoresMouseEvents = false
+    }
+
+    private func close() {
+        cancelHoverWork()
+        noteStore.saveNow()
+        // Pending focus requests expire with the session, so a later hover-open never grabs focus.
+        viewModel.handledFocusRequest = viewModel.focusRequest
+        pinned = false
+        guard viewModel.isOpen else { return }
+        withAnimation(NotchViewModel.closeAnimation) { viewModel.state = .closed }
+        if panel.isKeyWindow { panel.resignKey() }
+        updateMouseInteractivity(at: NSEvent.mouseLocation)
+    }
+
+    // MARK: Mouse and keyboard
+
+    private func installMonitors() {
+        let mouseEvents: NSEvent.EventTypeMask = [.mouseMoved, .leftMouseDragged]
+
+        // Global monitors see events going to other apps. Mouse events need no
+        // Accessibility permission (only global key monitoring does).
+        if let m = NSEvent.addGlobalMonitorForEvents(matching: mouseEvents, handler: { [weak self] _ in
+            MainActor.assumeIsolated { self?.mouseMoved(to: NSEvent.mouseLocation) }
+        }) { monitors.append(m) }
+
+        if let m = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown], handler: { [weak self] _ in
+            MainActor.assumeIsolated { self?.clickedOutside(at: NSEvent.mouseLocation) }
+        }) { monitors.append(m) }
+
+        // Local monitors see events delivered to our own panel.
+        if let m = NSEvent.addLocalMonitorForEvents(matching: mouseEvents, handler: { [weak self] event in
+            MainActor.assumeIsolated { self?.mouseMoved(to: NSEvent.mouseLocation) }
+            return event
+        }) { monitors.append(m) }
+
+        if let m = NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown, handler: { [weak self] event in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                // A click on the closed notch opens it immediately (no hover delay).
+                if !self.viewModel.isOpen, self.closedHotRect.contains(NSEvent.mouseLocation) { self.open() }
+            }
+            return event
+        }) { monitors.append(m) }
+
+        if let m = NSEvent.addLocalMonitorForEvents(matching: .keyDown, handler: { [weak self] event in
+            if event.keyCode == 53 { // Escape
+                MainActor.assumeIsolated { self?.close() }
+                return nil
+            }
+            return event
+        }) { monitors.append(m) }
+    }
+
+    private func mouseMoved(to point: CGPoint) {
+        updateMouseInteractivity(at: point)
+
+        if viewModel.isOpen {
+            // Typing (panel is key) keeps it open like the hotkey does; Esc or a click outside closes.
+            if openHotRect.contains(point) || pinned || panel.isKeyWindow {
+                cancelHoverWork()
+            } else {
+                schedule(after: closeDelay) { [weak self] in self?.close() }
+            }
+        } else {
+            if closedHotRect.contains(point) {
+                if hoverWork == nil {
+                    schedule(after: openDelay) { [weak self] in self?.open() }
+                }
+            } else {
+                cancelHoverWork()
+            }
+        }
+    }
+
+    private func clickedOutside(at point: CGPoint) {
+        guard viewModel.isOpen, !openHotRect.contains(point) else { return }
+        close()
+    }
+
+    /// The panel only takes clicks when the cursor is over the notch shape;
+    /// everywhere else clicks fall through to the menu bar and apps beneath.
+    private func updateMouseInteractivity(at point: CGPoint) {
+        let interactive = viewModel.isOpen ? openHotRect.contains(point) : closedHotRect.contains(point)
+        if panel.ignoresMouseEvents == interactive {
+            panel.ignoresMouseEvents = !interactive
+        }
+    }
+
+    private func schedule(after delay: TimeInterval, _ action: @escaping @MainActor () -> Void) {
+        cancelHoverWork()
+        let work = DispatchWorkItem { MainActor.assumeIsolated { action() } }
+        hoverWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
+    }
+
+    private func cancelHoverWork() {
+        hoverWork?.cancel()
+        hoverWork = nil
+    }
+
+    // MARK: Geometry
+
+    private var closedHotRect: CGRect {
+        geometry.topCenteredFrame(size: viewModel.closedSize).insetBy(dx: -hoverSlack, dy: -hoverSlack)
+    }
+
+    private var openHotRect: CGRect {
+        geometry.topCenteredFrame(size: viewModel.openSize).insetBy(dx: -hoverSlack, dy: -hoverSlack)
+    }
+
+    private func reposition() {
+        panel.setFrame(geometry.topCenteredFrame(size: canvasSize), display: true)
+    }
+
+    private func screenChanged() {
+        guard let screen = NotchGeometry.preferredScreen() else { return }
+        geometry = NotchGeometry(screen: screen)
+        viewModel.closedSize = geometry.notchSize
+        reposition()
+    }
+}
