@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 struct NotchView: View {
@@ -5,6 +6,7 @@ struct NotchView: View {
     let systemMonitor: SystemMonitor
     @ObservedObject var sensors: SensorMonitor
     let notes: NoteStore
+    let audio: AudioController
 
     private var topRadius: CGFloat { viewModel.isOpen ? 14 : 6 }
     private var bottomRadius: CGFloat { viewModel.isOpen ? 28 : 10 }
@@ -45,7 +47,7 @@ struct NotchView: View {
                         .opacity(viewModel.isOpen && palette != nil ? 1 : 0)
 
                     if viewModel.isOpen {
-                        OpenContentView(viewModel: viewModel, systemMonitor: systemMonitor, sensors: sensors, notes: notes)
+                        OpenContentView(viewModel: viewModel, systemMonitor: systemMonitor, sensors: sensors, notes: notes, audio: audio)
                             .padding(.top, viewModel.closedSize.height + 2)
                             .padding(.horizontal, topRadius + 18)
                             .padding(.bottom, 16)
@@ -132,19 +134,19 @@ private struct OpenContentView: View {
     let systemMonitor: SystemMonitor
     @ObservedObject var sensors: SensorMonitor
     let notes: NoteStore
+    let audio: AudioController
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             TabBar(selected: $viewModel.selectedTab, sensors: sensors) { tab in
                 // Choosing a writing tab puts the caret straight in it.
-                if tab == .notes || tab == .capture { viewModel.focusRequest += 1 }
+                if tab == .notes || tab == .orbit { viewModel.focusRequest += 1 }
             }
             Group {
                 switch viewModel.selectedTab {
-                case .today: TodayTab()
-                case .capture: CaptureTab(focusRequest: viewModel.focusRequest)
+                case .orbit: OrbitTab(viewModel: viewModel)
                 case .notes: NotesTab(store: notes, viewModel: viewModel)
-                case .health: HealthTab()
+                case .audio: AudioTab(audio: audio)
                 case .system: SystemTab(monitor: systemMonitor)
                 }
             }
@@ -203,37 +205,68 @@ private struct TabBar: View {
     }
 }
 
-// MARK: Placeholder tabs (wired to Orbit and evolve once their endpoints are exposed)
+// MARK: Orbit (capture on top, today's quests below; wired up once Orbit's endpoints exist)
 
-private struct TodayTab: View {
-    var body: some View {
-        Placeholder(
-            symbol: "checklist",
-            title: "Today's quests",
-            detail: "Orbit isn't connected yet. Today's quests will show here with tick-off."
-        )
-    }
-}
-
-private struct CaptureTab: View {
-    let focusRequest: Int
+private struct OrbitTab: View {
+    @ObservedObject var viewModel: NotchViewModel
     @State private var text = ""
     @FocusState private var focused: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            TextField("Paste a link or type a note…", text: $text)
-                .textFieldStyle(.plain)
-                .font(.system(size: 14))
-                .padding(10)
-                .background(RoundedRectangle(cornerRadius: 10).fill(Color.white.opacity(0.08)))
-                .focused($focused)
-            Text("Orbit isn't connected yet, so nothing is saved.")
-                .font(.system(size: 11))
-                .foregroundStyle(.white.opacity(0.45))
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 6) {
+                    TextField("Paste a link or type a note…", text: $text)
+                        .textFieldStyle(.plain)
+                        .font(.system(size: 14))
+                        .padding(10)
+                        .background(RoundedRectangle(cornerRadius: 10).fill(Color.white.opacity(0.08)))
+                        .focused($focused)
+                    Button(action: pasteFromClipboard) {
+                        Image(systemName: "doc.on.clipboard")
+                            .font(.system(size: 13, weight: .medium))
+                            .frame(width: 36, height: 36)
+                            .background(RoundedRectangle(cornerRadius: 10).fill(Color.white.opacity(0.12)))
+                            .contentShape(RoundedRectangle(cornerRadius: 10))
+                    }
+                    .buttonStyle(.plain)
+                    .help("Paste from clipboard")
+                }
+                Text("Orbit isn't connected yet, so nothing is saved.")
+                    .font(.system(size: 11))
+                    .foregroundStyle(.white.opacity(0.45))
+            }
+
+            Placeholder(
+                symbol: "checklist",
+                title: "Today's quests",
+                detail: "Orbit isn't connected yet. Today's quests will show here with tick-off."
+            )
+            .padding(12)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .tileBackground()
         }
-        .onAppear { focused = true }
-        .onChange(of: focusRequest) { focused = true }
+        // Focus only on an explicit request (tab click or hotkey), never on a hover-open:
+        // grabbing focus there could make the panel key and pin the notch open.
+        .onAppear(perform: focusIfRequested)
+        .onChange(of: viewModel.focusRequest) { focusIfRequested() }
+    }
+
+    private func focusIfRequested() {
+        guard viewModel.focusRequest != viewModel.handledFocusRequest else { return }
+        viewModel.handledFocusRequest = viewModel.focusRequest
+        focused = true
+    }
+
+    /// Reads the clipboard only on this explicit click (never in the background), and
+    /// replaces the field with it. A copied link wins over plain text.
+    private func pasteFromClipboard() {
+        let board = NSPasteboard.general
+        let url = (board.readObjects(forClasses: [NSURL.self]) as? [URL])?.first?.absoluteString
+        guard let value = (url ?? board.string(forType: .string))?
+            .trimmingCharacters(in: .whitespacesAndNewlines), !value.isEmpty else { return }
+        text = value
+        focused = true
     }
 }
 
@@ -260,16 +293,6 @@ private struct NotesTab: View {
         }
         .background(RoundedRectangle(cornerRadius: 10).fill(Color.white.opacity(0.06)))
         .clipShape(RoundedRectangle(cornerRadius: 10))
-    }
-}
-
-private struct HealthTab: View {
-    var body: some View {
-        Placeholder(
-            symbol: "heart.text.square",
-            title: "evolve",
-            detail: "evolve isn't connected yet. Quick logs and today's stats will show here."
-        )
     }
 }
 

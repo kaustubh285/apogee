@@ -9,6 +9,7 @@ let package = Package(
             name: "Notch",
             path: "Sources/Notch",
             linkerSettings: [
+                .linkedFramework("AudioToolbox"),
                 .linkedFramework("Carbon"),
                 .linkedFramework("CoreAudio"),
                 .linkedFramework("CoreMediaIO"),

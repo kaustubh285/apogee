@@ -15,6 +15,7 @@ final class NotchController {
     private let systemMonitor = SystemMonitor()
     private let sensorMonitor = SensorMonitor()
     private let noteStore = NoteStore()
+    private let audioController = AudioController()
     private let panel: NotchPanel
 
     private var monitors: [Any] = []
@@ -37,7 +38,7 @@ final class NotchController {
         viewModel = NotchViewModel(closedSize: geometry.notchSize)
 
         panel = NotchPanel(frame: .zero)
-        let host = NSHostingView(rootView: NotchView(viewModel: viewModel, systemMonitor: systemMonitor, sensors: sensorMonitor, notes: noteStore))
+        let host = NSHostingView(rootView: NotchView(viewModel: viewModel, systemMonitor: systemMonitor, sensors: sensorMonitor, notes: noteStore, audio: audioController))
         host.sizingOptions = []
         panel.contentView = host
         reposition()
@@ -47,6 +48,7 @@ final class NotchController {
         panel.orderFrontRegardless()
         systemMonitor.start()
         sensorMonitor.start()
+        audioController.start()
         installMonitors()
         NotificationCenter.default.addObserver(
             forName: NSApplication.didChangeScreenParametersNotification,
@@ -66,7 +68,7 @@ final class NotchController {
             open()
             NSApp.activate()
             panel.makeKey()
-            // Focuses the text input of the current tab (Capture field or Notes).
+            // Focuses the text input of the current tab (Orbit capture field or Notes).
             viewModel.focusRequest += 1
         }
     }

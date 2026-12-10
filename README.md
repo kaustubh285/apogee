@@ -1,8 +1,8 @@
 # Notch
 
-A personal smart notch for macOS: an always-there surface at the top of the screen that will connect to Orbit (capture, today's quests) and evolve (quick logs, glanceable stats).
+A personal smart notch for macOS: an always-there surface at the top of the screen. Tabs: **Orbit** (capture on top with a paste-from-clipboard button, today's quests below), **Notes**, **Audio** and **System**. evolve integration is parked for now.
 
-Status: the window, hover/expand, hotkey and the **System** tab work. The Orbit and evolve tabs are placeholders until their endpoints are exposed.
+Status: everything works except the Orbit tab, which is a placeholder until Orbit's endpoints are exposed.
 
 ## Run
 
@@ -22,10 +22,21 @@ Quit from the capsule icon in the menu bar.
 | Hover the notch | Opens after ~120 ms |
 | Click the notch | Opens immediately |
 | Move the cursor away | Closes, unless opened by hotkey or you've clicked into a text field |
-| ⌃⌥Space | Toggles, and puts the caret in the current tab's text input (Capture or Notes) |
+| ⌃⌥Space | Toggles, and puts the caret in the current tab's text input (Orbit capture field or Notes) |
 | Esc or click outside | Closes |
 
 On a Mac without a notch (or on an external display), it draws a notch-sized pill at the top center.
+
+## Orbit tab
+
+The capture field has a paste button next to it. The clipboard is read only when you click it, never in the background; a copied link wins over plain text.
+
+## Audio tab
+
+- Volume slider and mute for the current output (Core Audio virtual main volume, event-driven). Outputs without a mute control (many Bluetooth headsets) mute by dropping to 0 and restore the previous level on unmute.
+- Output and input lists: click to switch the system default.
+- Paired Bluetooth headphones with Connect / Disconnect (IOBluetooth `openConnection`, as `blueutil --connect` does) and battery where macOS reports it (`system_profiler -json SPBluetoothDataType`: AirPods left/right/case, or a single level). Headphones and battery refresh every 30 s, only while the tab is open.
+- Not included: AirPods noise control, low-latency mode, heart rate and ear detection. They need Apple's private accessory protocol, which is fragile across macOS updates; noise control is in Control Center.
 
 ## Notes tab
 
@@ -64,6 +75,7 @@ Colors are picked in OKLCH so mic and camera have the same perceived lightness, 
 | `NotchPanel.swift` | Borderless, non-activating `NSPanel` above the menu bar, on all Spaces and over full-screen apps |
 | `NotchController.swift` | Hover/click/hotkey/Esc logic; toggles click-through so the menu bar stays usable |
 | `NotchView.swift`, `NotchShape.swift` | SwiftUI: a fixed-size canvas where only the notch shape animates |
+| `Audio/` | `AudioController` (devices, volume, headphones, battery) and the tab UI |
 | `System/` | Readers (CPU, memory, network, battery, processes, ports, Wi-Fi, Bluetooth, audio), the two-tier `SystemMonitor`, and the tab UI |
 | `HotKey.swift` | Global hotkey via Carbon (needs no Accessibility permission) |
 

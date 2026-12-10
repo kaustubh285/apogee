@@ -1,20 +1,18 @@
 import SwiftUI
 
 enum NotchTab: String, CaseIterable, Identifiable {
-    case today = "Today"
-    case capture = "Capture"
+    case orbit = "Orbit"
     case notes = "Notes"
-    case health = "Health"
+    case audio = "Audio"
     case system = "System"
 
     var id: String { rawValue }
 
     var symbol: String {
         switch self {
-        case .today: "checklist"
-        case .capture: "tray.and.arrow.down"
+        case .orbit: "circle.circle"
         case .notes: "note.text"
-        case .health: "heart.text.square"
+        case .audio: "speaker.wave.2"
         case .system: "gauge.with.dots.needle.33percent"
         }
     }
@@ -25,7 +23,7 @@ final class NotchViewModel: ObservableObject {
     enum State { case closed, open }
 
     @Published var state: State = .closed
-    @Published var selectedTab: NotchTab = .today
+    @Published var selectedTab: NotchTab = .orbit
     /// Bumped when the hotkey opens the notch, so the capture field can grab focus.
     @Published var focusRequest = 0
     /// The last focus request a text input acted on. Not published: it only prevents a

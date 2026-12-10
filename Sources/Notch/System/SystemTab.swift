@@ -34,9 +34,9 @@ struct SystemTab: View {
             .frame(height: 62)
 
             HStack(alignment: .top, spacing: 8) {
-                Section(title: "Top CPU") { ProcessList(monitor: monitor) }
-                Section(title: "Listening ports") { PortList(monitor: monitor) }
-                Section(title: "Connections") { ConnectionsList(monitor: monitor) }
+                Panel(title: "Top CPU") { ProcessList(monitor: monitor) }
+                Panel(title: "Listening ports") { PortList(monitor: monitor) }
+                Panel(title: "Connections") { ConnectionsList(monitor: monitor) }
             }
         }
         .onAppear { monitor.setDetailActive(true) }
@@ -301,7 +301,7 @@ private struct KillButton: View {
 
 // MARK: Building blocks
 
-private struct Section<Content: View>: View {
+struct Panel<Content: View>: View {
     let title: String
     @ViewBuilder let content: Content
 
@@ -318,7 +318,7 @@ private struct Section<Content: View>: View {
     }
 }
 
-private struct EmptyRow: View {
+struct EmptyRow: View {
     let text: String
     var body: some View {
         Text(text).font(.system(size: 10)).foregroundStyle(.white.opacity(0.45))
@@ -353,7 +353,7 @@ struct Sparkline: Shape {
     }
 }
 
-private extension View {
+extension View {
     func tileBackground() -> some View {
         background(RoundedRectangle(cornerRadius: 10).fill(Color.white.opacity(0.06)))
             .clipShape(RoundedRectangle(cornerRadius: 10))
