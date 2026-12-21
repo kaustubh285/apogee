@@ -37,6 +37,8 @@ public struct SearchResult: Identifiable, Sendable {
     public let icon: SearchIcon
     public let primary: SearchAction
     public let secondary: SearchAction?
+    /// Runs on ⌥↵ (for snippets: paste into the app you came from).
+    public let alternate: SearchAction?
     public let style: Style
     /// Cards: the small caps label above the value, like "CURRENCY".
     public let label: String?
@@ -46,7 +48,7 @@ public struct SearchResult: Identifiable, Sendable {
     public let section: String?
 
     public init(id: String, title: String, subtitle: String? = nil, icon: SearchIcon,
-                primary: SearchAction, secondary: SearchAction? = nil, style: Style = .row,
+                primary: SearchAction, secondary: SearchAction? = nil, alternate: SearchAction? = nil, style: Style = .row,
                 label: String? = nil, footnote: String? = nil, section: String? = nil) {
         self.id = id
         self.title = title
@@ -54,6 +56,7 @@ public struct SearchResult: Identifiable, Sendable {
         self.icon = icon
         self.primary = primary
         self.secondary = secondary
+        self.alternate = alternate
         self.style = style
         self.label = label
         self.footnote = footnote

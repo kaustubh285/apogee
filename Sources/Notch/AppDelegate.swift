@@ -39,15 +39,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let currency = CurrencyProvider(rates: { rateStore.table }, settings: { settings.current }, copy: copy)
         let time = TimeProvider(settings: { settings.current }, copy: copy)
 
+        let snippetStore = services.snippets
+        let snippets = SnippetsProvider(
+            snippets: { snippetStore.all },
+            copy: copy,
+            paste: { [weak self] text in Paster.paste(text, into: self?.launcher?.previousApp) },
+            editFile: {
+                if let url = snippetStore.fileURL { NSWorkspace.shared.open(url) }
+            },
+            add: { trigger, text in snippetStore.set(trigger, to: text) },
+            remove: { trigger in snippetStore.remove(trigger) },
+            clipboard: { NSPasteboard.general.string(forType: .string) }
+        )
         let web = WebFallbackProvider(settings: { settings.current }, open: { url in NSWorkspace.shared.open(url) })
 
-        // Providers in resolution order (snippets and commands will go first, web fallback last).
-        let launcher = LauncherController(providers: [math, currency, time, apps, web])
+        // Providers in resolution order (commands will join after snippets, web fallback last).
+        let launcher = LauncherController(providers: [snippets, math, currency, time, apps, web])
         // On each open: rebuild the app list, pick up settings edits, and refresh rates if they are over a day old.
         launcher.rememberFor = { settings.current.rememberQuerySeconds }
         launcher.onWillOpen = { [appIndex = services.appIndex] in
             appIndex.refresh()
             settings.reload()
+            snippetStore.reload()
             Task.detached { await rateStore.refreshIfNeeded() }
         }
         self.launcher = launcher

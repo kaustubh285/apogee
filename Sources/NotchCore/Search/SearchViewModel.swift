@@ -77,6 +77,7 @@ public final class SearchViewModel: ObservableObject {
         if results.count > 1 { keys.append(KeyHint("↑↓", "Navigate")) }
         if !result.primary.title.isEmpty { keys.append(KeyHint("↵", result.primary.title)) }
         if let secondary = result.secondary { keys.append(KeyHint("⌘↵", secondary.title)) }
+        if let alternate = result.alternate { keys.append(KeyHint("⌥↵", alternate.title)) }
         keys.append(KeyHint("esc", "Close"))
         return keys
     }
@@ -101,6 +102,7 @@ public final class SearchViewModel: ObservableObject {
 
     public func runPrimary() { run(selectedResult?.primary) }
     public func runSecondary() { run(selectedResult?.secondary) }
+    public func runAlternate() { run(selectedResult?.alternate) }
 
     private func run(_ action: SearchAction?) {
         guard let action, confirmation == nil else { return }

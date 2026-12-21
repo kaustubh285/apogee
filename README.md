@@ -1,6 +1,6 @@
 # Notch
 
-A personal launcher and smart notch for macOS. **⌥Space** opens a Spotlight-style launcher (apps, math, currency and time zones today; snippets planned). The notch at the top of the screen is an always-there surface with tabs: **Orbit** (capture on top with a paste-from-clipboard button, today's quests below), **Notes**, **Audio** and **System**. evolve integration is parked for now.
+A personal launcher and smart notch for macOS. **⌥Space** opens a Spotlight-style launcher (apps, math, currency, time zones and snippets). The notch at the top of the screen is an always-there surface with tabs: **Orbit** (capture on top with a paste-from-clipboard button, today's quests below), **Notes**, **Audio** and **System**. evolve integration is parked for now.
 
 Status: the launcher does app search and quick answers. In the notch, everything works except the Orbit tab, which is a placeholder until Orbit's endpoints are exposed.
 
@@ -36,6 +36,8 @@ On the first launch the notch pulses once and a small card appears: "Notch is ru
 ## Launcher
 
 ⌥Space opens a centered search panel on the screen the cursor is on. For now it launches apps: type a few letters, ↵ opens, ⌘↵ reveals in Finder, ↑↓ move, Esc (or a click elsewhere, or ⌥Space again) closes. The app list is rebuilt in the background each time the panel opens. Matching is prefix, then word starts (`vsc`), then subsequence, ranked by launch count. The empty query shows the 8 most-launched apps. Launch counts (not queries) are kept in `~/Library/Application Support/Notch/launch-counts.json`.
+
+Snippets: `~/Library/Application Support/Notch/snippets.json` maps a trigger to text (created with two examples on first run, re-read each time the panel opens). Typing an exact trigger, such as `kdw`, shows the snippet: ↵ copies it, ⌥↵ pastes it into the app you came from. `{date}` and `{time}` expand when you use it. Manage them from the launcher: `snip add kdw https://your-link` adds one (or copy something, type `snip add kdw` and press ↵ to use the clipboard, which is read only at that moment), `snip remove kdw` removes one, `snip` lists them all, and `snip edit` opens the JSON file (the way to write multi-line snippets). Triggers match exactly and win over apps, so keep them short and unlike app names, or prefix them (`;kdw`). The first ⌥↵ asks for Accessibility permission (to send ⌘V), once; without it the text is still copied, so you can paste yourself. Nothing watches your keystrokes.
 
 Quick answers show as a large card above the apps. ↵ copies the value, the chip flips to "✓ Copied" for about 0.6 s, then the panel closes. When nothing matches, the web search row (`webSearchURL` in settings) is offered instead. A footer shows the keys for the selected row.
 

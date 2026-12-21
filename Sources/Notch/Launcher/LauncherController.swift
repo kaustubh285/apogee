@@ -141,7 +141,9 @@ final class LauncherController {
         case 125: model.moveDown(); return true                         // ↓
         case 126: model.moveUp(); return true                           // ↑
         case 36, 76:                                                    // Return, Enter
-            if flags.contains(.command) { model.runSecondary() } else { model.runPrimary() }
+            if flags.contains(.option) { model.runAlternate() }
+            else if flags.contains(.command) { model.runSecondary() }
+            else { model.runPrimary() }
             return true
         default: return false
         }

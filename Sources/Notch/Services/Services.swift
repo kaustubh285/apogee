@@ -14,6 +14,7 @@ final class Services {
     let launchCounts = LaunchCounts(fileURL: Services.supportFolder.appendingPathComponent("launch-counts.json"))
 
     let settings = SettingsStore(fileURL: Services.supportFolder.appendingPathComponent("settings.json"))
+    let snippets = SnippetStore(fileURL: Services.supportFolder.appendingPathComponent("snippets.json"))
     let rateStore = RateStore(fileURL: Services.supportFolder.appendingPathComponent("rates.json"))
 
     static var supportFolder: URL {
