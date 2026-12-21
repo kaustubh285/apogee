@@ -18,6 +18,8 @@ final class Services {
     let links = SnippetStore(fileURL: Services.supportFolder.appendingPathComponent("links.json"), starter: LinksProvider.starter)
     let rateStore = RateStore(fileURL: Services.supportFolder.appendingPathComponent("rates.json"))
 
+    private static var lockedDown = false
+
     /// `~/Library/Application Support/Apogee`. The app used to be called Notch; its folder is moved over once.
     static var supportFolder: URL {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -27,6 +29,7 @@ final class Services {
         if !fm.fileExists(atPath: folder.path), fm.fileExists(atPath: old.path) {
             try? fm.moveItem(at: old, to: folder)
         }
+        if !lockedDown { lockedDown = true; PrivateFile.lockDown(folder: folder) }
         return folder
     }
 }

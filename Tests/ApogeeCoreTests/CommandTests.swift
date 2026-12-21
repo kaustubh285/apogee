@@ -277,3 +277,43 @@ private func system(log: Log = Log(), outcome: TerminateOutcome = .sent) -> Syst
         #expect(p.results(for: "settings").isEmpty)      // stays System Settings'
     }
 }
+
+@Suite struct SecurityTests {
+    @Test func onlyWebAddressesOpen() {
+        #expect(PrivateFile.isWebURL(URL(string: "https://github.com")!))
+        #expect(PrivateFile.isWebURL(URL(string: "http://localhost:3000")!))
+        #expect(!PrivateFile.isWebURL(URL(string: "file:///Applications")!))
+        #expect(!PrivateFile.isWebURL(URL(string: "slack://open")!))
+        #expect(!PrivateFile.isWebURL(URL(string: "javascript:alert(1)")!))
+    }
+
+    @Test func handEditedLinksOutsideTheWebDoNotOpen() async {
+        final class Box: @unchecked Sendable { var opened: URL? }
+        let box = Box()
+        let p = LinksProvider(links: { ["bad": "file:///Applications/Utilities/Terminal.app", "ok": "https://example.com"] },
+                              open: { box.opened = $0 }, copy: { _ in }, editFile: {})
+        await p.results(for: "bad")[0].primary.run()
+        #expect(box.opened == nil)
+        await p.results(for: "ok")[0].primary.run()
+        #expect(box.opened?.absoluteString == "https://example.com")
+    }
+
+    @Test func webSearchSettingCannotPointAtFiles() {
+        #expect(WebFallbackProvider.url(for: "cats", template: "file:///etc/passwd?%s") == nil)
+        #expect(WebFallbackProvider.url(for: "cats", template: "https://duckduckgo.com/?q=%s")?.host == "duckduckgo.com")
+    }
+
+    @Test func dataFilesAreWrittenPrivate() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("apogee-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let url = folder.appendingPathComponent("snippets.json")
+        let store = SnippetStore(fileURL: url)
+        store.set("a", to: "b")
+        func mode(_ u: URL) -> Int { ((try? FileManager.default.attributesOfItem(atPath: u.path))?[.posixPermissions] as? Int) ?? -1 }
+        #expect(mode(url) == 0o600)
+        #expect(mode(folder) == 0o700)
+        try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: url.path)
+        PrivateFile.lockDown(folder: folder)
+        #expect(mode(url) == 0o600)
+    }
+}

@@ -53,7 +53,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let snippetStore = services.snippets
         let snippets = SnippetsProvider(
             snippets: { snippetStore.all },
-            copy: copy,
+            copy: { Paster.copyConcealed($0) },   // snippets can hold secrets: keep them out of clipboard managers
             paste: { [weak self] text in Paster.paste(text, into: self?.launcher?.previousApp) },
             editFile: {
                 if let url = snippetStore.fileURL { NSWorkspace.shared.open(url) }

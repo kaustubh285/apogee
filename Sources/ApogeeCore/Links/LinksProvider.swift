@@ -78,7 +78,8 @@ public struct LinksProvider: SearchProvider {
             title: title,
             subtitle: takesSearch && argument == nil ? "Quicklink · \(trigger) · type a search after it" : "Quicklink · \(trigger)",
             icon: .symbol("link"),
-            primary: SearchAction("Open") { if let url = URL(string: urlText) { open(url) } },
+            // Checked again here, not only when adding: the file can be edited by hand.
+            primary: SearchAction("Open") { if let url = URL(string: urlText), PrivateFile.isWebURL(url) { open(url) } },
             secondary: SearchAction("Copy URL", confirmation: "Copied URL") { copy(urlText) }
         )
     }

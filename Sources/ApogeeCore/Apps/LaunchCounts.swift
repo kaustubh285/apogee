@@ -29,7 +29,6 @@ public final class LaunchCounts: @unchecked Sendable {
         let snapshot = counts
         lock.unlock()
         guard let fileURL, let data = try? JSONEncoder().encode(snapshot) else { return }
-        try? FileManager.default.createDirectory(at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try? data.write(to: fileURL, options: .atomic)
+        PrivateFile.write(data, to: fileURL)
     }
 }

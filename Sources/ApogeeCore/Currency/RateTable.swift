@@ -105,8 +105,7 @@ public final class RateStore: @unchecked Sendable {
 
         guard let fetched else { return false }
         if let fileURL, let data = try? JSONEncoder().encode(fetched) {
-            try? FileManager.default.createDirectory(at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try? data.write(to: fileURL, options: .atomic)
+            PrivateFile.write(data, to: fileURL)
         }
         return true
     }

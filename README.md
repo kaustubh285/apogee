@@ -113,9 +113,16 @@ Feature names for `disabledFeatures`: `apps`, `snippets`, `quicklinks`, `audio`,
 - Mic attribution uses Core Audio process objects (macOS 14.2+). Helper processes are mapped to their parent app, and Siri's always-on listening is ignored. The camera shows "Camera in use" without an app name: macOS has no public API for that, and the app doesn't guess.
 - The sensor glow is event-driven through Core Audio and CoreMediaIO property listeners, with no polling. System readouts are sampled only while the glance or the launcher is on screen, and every timer is off otherwise.
 
-## Privacy
+## Privacy and security
 
-No private APIs, no global keystroke monitoring (the hotkey uses Carbon, which needs no Accessibility permission), no accounts, analytics or telemetry. The clipboard is read only when you press ↵ on a snippet add. The only network request is the daily exchange-rate download. Data stays as plain files in `~/Library/Application Support/Apogee/`.
+No private APIs, no global keystroke monitoring (the hotkey uses Carbon, which needs no Accessibility permission), no accounts, analytics or telemetry. The only network request is the daily exchange-rate download over HTTPS, which you can switch off in Settings.
+
+- **Clipboard:** read only when you press ↵ on a snippet add. Snippet text is copied marked as concealed, so clipboard managers that honor the convention skip it, and after ⌥↵ pastes it your previous clipboard comes back (unless you copied something else meanwhile).
+- **Files:** everything is plain files in `~/Library/Application Support/Apogee/`, readable only by you (folder `0700`, files `0600`, re-applied on every launch and write). Keep secrets out of snippets: the files are not encrypted.
+- **What gets opened:** quicklinks and the web search address open only `http` and `https` addresses, checked again each time you press ↵, so a hand-edited file cannot open local files or launch other apps.
+- **Permissions:** Bluetooth (for `bt`, asked on first use) and Accessibility (only for ⌥↵ paste, asked once; without it the text is just copied). Nothing else: no Screen Recording, Input Monitoring or Full Disk Access.
+- **Process:** hardened runtime with no entitlements, so other processes cannot inject code into it. `ps` and `lsof` run by absolute path. `kill` asks for a second ↵ and only signals the exact process that was listed.
+- **Signing:** `scripts/make-signing-identity.sh` makes a local certificate whose private key is non-exportable, so nothing else can sign as it. It proves nothing to other people. Sharing the app would need a Developer ID and notarization.
 
 ## Layout
 

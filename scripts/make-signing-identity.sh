@@ -33,6 +33,7 @@ openssl req -x509 -newkey rsa:2048 -nodes -days 3650 -config "$DIR/cert.cnf" -ke
 PASS="notch-$$"
 openssl pkcs12 -export -inkey "$DIR/key.pem" -in "$DIR/cert.pem" -name "$NAME" -passout "pass:$PASS" -out "$DIR/id.p12" -legacy 2>/dev/null \
   || openssl pkcs12 -export -inkey "$DIR/key.pem" -in "$DIR/cert.pem" -name "$NAME" -passout "pass:$PASS" -out "$DIR/id.p12"
-security import "$DIR/id.p12" -k "$KEYCHAIN" -P "$PASS" -T /usr/bin/codesign >/dev/null
+# -x: the private key cannot be exported, so nothing else can sign as this identity.
+security import "$DIR/id.p12" -k "$KEYCHAIN" -P "$PASS" -x -T /usr/bin/codesign >/dev/null
 security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "" "$KEYCHAIN" >/dev/null
 echo "Created \"$NAME\" in its own keychain."

@@ -15,7 +15,9 @@ public struct WebFallbackProvider: SearchProvider {
         allowed.remove(charactersIn: "&+=#?")
         guard let encoded = query.addingPercentEncoding(withAllowedCharacters: allowed),
               template.contains("%s") else { return nil }
-        return URL(string: template.replacingOccurrences(of: "%s", with: encoded))
+        // Web addresses only: a hand-edited setting must not be able to open files or launch other apps.
+        guard let url = URL(string: template.replacingOccurrences(of: "%s", with: encoded)), PrivateFile.isWebURL(url) else { return nil }
+        return url
     }
 
     public func results(for query: String) -> [SearchResult] {

@@ -49,8 +49,7 @@ public final class SnippetStore: @unchecked Sendable {
         guard let fileURL else { return }
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
-        try? FileManager.default.createDirectory(at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try? encoder.encode(all).write(to: fileURL, options: .atomic)
+        if let data = try? encoder.encode(all) { PrivateFile.write(data, to: fileURL) }
     }
 
     public func reload() {
@@ -58,8 +57,7 @@ public final class SnippetStore: @unchecked Sendable {
         if !FileManager.default.fileExists(atPath: fileURL.path) {
             let encoder = JSONEncoder()
             encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
-            try? FileManager.default.createDirectory(at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try? encoder.encode(starterContents).write(to: fileURL, options: .atomic)
+            if let data = try? encoder.encode(starterContents) { PrivateFile.write(data, to: fileURL) }
         }
         guard let data = try? Data(contentsOf: fileURL),
               let decoded = try? JSONDecoder().decode([String: String].self, from: data) else { return }
