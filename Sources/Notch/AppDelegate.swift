@@ -1,4 +1,5 @@
 import AppKit
+import ServiceManagement
 import Combine
 import NotchCore
 
@@ -10,6 +11,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var welcome: WelcomeController?
     private var hotKey: HotKey?
     private var statusItem: NSStatusItem?
+    private var launchAtLoginItem: NSMenuItem?
     private var sensorObserver: AnyCancellable?
     private var commandObservers: [AnyCancellable] = []
     private var systemSnapshot: SystemSnapshot?
@@ -112,6 +114,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(withTitle: "Open Launcher  (⌥Space)", action: #selector(openLauncher), keyEquivalent: "").target = self
         menu.addItem(withTitle: "Show Welcome", action: #selector(showWelcome), keyEquivalent: "").target = self
         menu.addItem(.separator())
+        let login = menu.addItem(withTitle: "Launch at Login", action: #selector(toggleLaunchAtLogin), keyEquivalent: "")
+        login.target = self
+        launchAtLoginItem = login
+        menu.delegate = self
+        menu.addItem(.separator())
         menu.addItem(withTitle: "Quit Notch", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         item.menu = menu
         statusItem = item
@@ -127,6 +134,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    @objc private func toggleLaunchAtLogin() {
+        let service = SMAppService.mainApp
+        do {
+            if service.status == .enabled { try service.unregister() } else { try service.register() }
+        } catch {
+            NSLog("Notch: launch at login failed: %@", error.localizedDescription)
+        }
+        refreshLaunchAtLogin()
+    }
+
+    /// Checked when enabled; "Needs approval" when macOS wants the user to allow it in System Settings.
+    private func refreshLaunchAtLogin() {
+        guard let item = launchAtLoginItem else { return }
+        switch SMAppService.mainApp.status {
+        case .enabled: item.state = .on; item.title = "Launch at Login"
+        case .requiresApproval: item.state = .off; item.title = "Launch at Login (approve in System Settings)"
+        default: item.state = .off; item.title = "Launch at Login"
+        }
+    }
+
     @objc private func openLauncher() { launcher?.toggle() }
     @objc private func showWelcome() { launcher?.close(); welcome?.show() }
+}
+
+extension AppDelegate: NSMenuDelegate {
+    func menuWillOpen(_ menu: NSMenu) { refreshLaunchAtLogin() }
 }

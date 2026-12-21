@@ -12,7 +12,14 @@ scripts/bundle.sh       # release build into build/Notch.app
 scripts/test.sh         # unit tests (Swift Testing; works with Command Line Tools only)
 ```
 
-Quit from the notch icon in the menu bar.
+```sh
+scripts/make-signing-identity.sh   # once: a local certificate so Bluetooth and Accessibility grants survive rebuilds
+scripts/install.sh                 # release build into ~/Applications/Notch.app and launch it
+```
+
+`run.sh` and `bundle.sh` sign with that certificate when it exists (it lives in its own keychain, `notch-signing.keychain-db`, with an empty password; your login keychain is not touched) and fall back to an ad-hoc signature otherwise. Grant permissions once to the installed copy.
+
+Menu bar icon: Open Launcher, Show Welcome, **Launch at Login** (checked when on; uses `SMAppService`, so it appears under System Settings, General, Login Items) and Quit. Launch at login points at the app's current path, so turn it on from `~/Applications/Notch.app`, not the build folder.
 
 ## Interaction
 
@@ -23,7 +30,7 @@ Quit from the notch icon in the menu bar.
 | Click the notch or the glance | Opens the launcher |
 | Move the cursor away, or click elsewhere | Closes the glance |
 
-On a Mac without a notch (or on an external display), it draws a notch-sized pill at the top center. The menu bar icon has Open Launcher, Show Welcome and Quit.
+On a Mac without a notch (or on an external display), it draws a notch-sized pill at the top center. 
 
 On the first launch the notch pulses once and a small card appears (⌥Space, Hover, Type). ↵, Esc or a click dismisses it. It shows once (a `welcomeShown` flag in UserDefaults); **Show Welcome** reopens it, and `defaults delete dev.kd.notch welcomeShown` resets it.
 
@@ -105,4 +112,4 @@ The geometry and "fixed canvas, animated shape" ideas come from [supreme-notch](
 
 ## Next
 
-Launch at login, unit conversion and date math, quicklinks, and a stable code-signing identity so Bluetooth and Accessibility grants survive rebuilds.
+Unit conversion and date math, and quicklinks.

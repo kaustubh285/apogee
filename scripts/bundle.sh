@@ -16,8 +16,18 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/Notch"
 cp "$ROOT/Resources/Info.plist" "$APP/Contents/Info.plist"
 
-# Ad-hoc signature with the hardened runtime, so other processes can't inject code
-# (DYLD_INSERT_LIBRARIES) and inherit the app's permissions. Swap for a Developer ID later if needed.
-codesign --force --options runtime --sign - "$APP" >/dev/null
+# Sign with the stable local identity when it exists (scripts/make-signing-identity.sh), so Bluetooth and
+# Accessibility grants survive rebuilds. Otherwise fall back to an ad-hoc signature, which changes every build.
+# Hardened runtime either way, so other processes can't inject code and inherit the app's permissions.
+IDENTITY="Notch Local Signing"
+KEYCHAIN="$HOME/Library/Keychains/notch-signing.keychain-db"
+[ -f "$KEYCHAIN" ] && security unlock-keychain -p "" "$KEYCHAIN" 2>/dev/null || true
+if security find-certificate -c "$IDENTITY" >/dev/null 2>&1; then
+  codesign --force --options runtime --sign "$IDENTITY" "$APP" >/dev/null
+  echo "Signed with \"$IDENTITY\""
+else
+  codesign --force --options runtime --sign - "$APP" >/dev/null
+  echo "Ad-hoc signed (run scripts/make-signing-identity.sh for a stable signature)"
+fi
 
 echo "Built $APP"
