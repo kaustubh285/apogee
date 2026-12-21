@@ -1,0 +1,210 @@
+import ApogeeCore
+import AppKit
+import SwiftUI
+
+struct SettingsView: View {
+    @ObservedObject var model: SettingsModel
+    let dataFolder: URL
+    let editSnippets: () -> Void
+    let editQuicklinks: () -> Void
+
+    private static let currencies = ["USD", "EUR", "GBP", "INR", "JPY", "CAD", "AUD", "CHF", "CNY", "SGD", "HKD",
+                                     "KRW", "MXN", "BRL", "AED", "NZD", "SEK", "NOK", "DKK", "ZAR"]
+    private static let engines: [(name: String, url: String)] = [
+        ("Google", "https://www.google.com/search?q=%s"),
+        ("DuckDuckGo", "https://duckduckgo.com/?q=%s"),
+        ("Bing", "https://www.bing.com/search?q=%s"),
+        ("Brave", "https://search.brave.com/search?q=%s"),
+        ("Kagi", "https://kagi.com/search?q=%s"),
+    ]
+    private static let customTag = "custom"
+    private static let zones = TimeZone.knownTimeZoneIdentifiers.sorted()
+
+    var body: some View {
+        Form {
+            general
+            sources
+            answers
+            display
+            notch
+            data
+        }
+        .formStyle(.grouped)
+        .frame(width: 560, height: 700)
+        .onAppear { model.reload() }
+    }
+
+    // MARK: General
+
+    private var general: some View {
+        Section("General") {
+            Toggle("Launch at login", isOn: Binding(
+                get: { model.launchAtLogin != .off },
+                set: { model.setLaunchAtLogin($0) }))
+            if model.launchAtLogin == .needsApproval {
+                Text("macOS wants your approval: System Settings, General, Login Items.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            Picker("Shortcut", selection: Binding(
+                get: { HotkeyChoice.from(model.value.hotkey) },
+                set: { choice in model.update { $0.hotkey = choice.rawValue } })) {
+                ForEach(HotkeyChoice.allCases) { Text($0.label).tag($0) }
+            }
+            if model.hotkeyTaken {
+                Text("Another app already uses that shortcut. Pick a different one.")
+                    .font(.caption).foregroundStyle(.red)
+            }
+            Picker("Remember the last search", selection: model.binding(\.rememberQuerySeconds)) {
+                Text("Off").tag(0.0)
+                Text("For 30 seconds").tag(30.0)
+                Text("For 90 seconds").tag(90.0)
+                Text("For 5 minutes").tag(300.0)
+            }
+        }
+    }
+
+    // MARK: Sources
+
+    private var sources: some View {
+        Section {
+            ForEach(Feature.allCases, id: \.self) { feature in
+                Toggle(isOn: model.featureBinding(feature)) {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(feature.title)
+                        Text(feature.detail).font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+            }
+        } header: {
+            Text("What the launcher searches")
+        } footer: {
+            Text("A switched-off source stays quiet. Your snippets, quicklinks and settings are kept.")
+        }
+    }
+
+    // MARK: Answers
+
+    private var answers: some View {
+        Section("Answers") {
+            Picker("Home currency", selection: model.binding(\.homeCurrency)) {
+                ForEach(currencyChoices, id: \.self) { Text($0).tag($0) }
+            }
+            Picker("Home time zone", selection: model.binding(\.homeTimeZone)) {
+                ForEach(zoneChoices, id: \.self) { Text($0.replacingOccurrences(of: "_", with: " ")).tag($0) }
+            }
+            Toggle(isOn: model.binding(\.downloadRates)) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("Download exchange rates")
+                    Text("Once a day, from ExchangeRate-API. Off: only saved rates are used.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            Picker("Web search", selection: Binding(
+                get: { Self.engines.first { $0.url == model.value.webSearchURL }?.url ?? Self.customTag },
+                set: { tag in
+                    if tag == Self.customTag {
+                        if Self.engines.contains(where: { $0.url == model.value.webSearchURL }) {
+                            model.update { $0.webSearchURL = "https://example.com/search?q=%s" }
+                        }
+                    } else {
+                        model.update { $0.webSearchURL = tag }
+                    }
+                })) {
+                ForEach(Self.engines, id: \.url) { Text($0.name).tag($0.url) }
+                Text("Custom").tag(Self.customTag)
+            }
+            if !Self.engines.contains(where: { $0.url == model.value.webSearchURL }) {
+                TextField("Address with %s for the search", text: model.binding(\.webSearchURL))
+                    .textFieldStyle(.roundedBorder)
+            }
+        }
+    }
+
+    private var currencyChoices: [String] {
+        let current = model.value.homeCurrency
+        return Self.currencies.contains(current) ? Self.currencies : [current] + Self.currencies
+    }
+
+    private var zoneChoices: [String] {
+        let current = model.value.homeTimeZone
+        return Self.zones.contains(current) ? Self.zones : [current] + Self.zones
+    }
+
+    // MARK: Display
+
+    private var display: some View {
+        Section("In the launcher") {
+            Toggle("Date and battery in the search field", isOn: model.binding(\.showFieldStats))
+            Toggle("CPU and memory in the footer", isOn: model.binding(\.showFooterStats))
+        }
+    }
+
+    // MARK: Notch
+
+    private var notch: some View {
+        Section {
+            Toggle("Show the notch", isOn: model.binding(\.showNotch))
+            Toggle("Glance when you hover", isOn: model.binding(\.glanceOnHover))
+                .disabled(!model.value.showNotch)
+            Toggle(isOn: model.binding(\.micCameraIndicators)) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("Show when the mic or camera is in use")
+                    Text("The notch dots, menu bar icon and launcher footer. Off: Apogee stops checking.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }
+        } header: {
+            Text("Notch")
+        }
+    }
+
+    // MARK: Data
+
+    private var data: some View {
+        Section {
+            HStack {
+                Button("Open data folder") { NSWorkspace.shared.open(dataFolder) }
+                Button("Edit snippets", action: editSnippets)
+                Button("Edit quicklinks", action: editQuicklinks)
+            }
+        } header: {
+            Text("Your data")
+        } footer: {
+            Text("Everything is saved as plain files in the data folder. Nothing leaves your Mac except the daily rates download, if it is on.")
+        }
+    }
+}
+
+/// The window that holds the settings. Created once, shown and hidden.
+@MainActor
+final class SettingsController {
+    private var window: NSWindow?
+    private let model: SettingsModel
+    private let dataFolder: URL
+    private let editSnippets: () -> Void
+    private let editQuicklinks: () -> Void
+
+    init(model: SettingsModel, dataFolder: URL, editSnippets: @escaping () -> Void, editQuicklinks: @escaping () -> Void) {
+        self.model = model
+        self.dataFolder = dataFolder
+        self.editSnippets = editSnippets
+        self.editQuicklinks = editQuicklinks
+    }
+
+    func show() {
+        if window == nil {
+            let host = NSHostingController(rootView: SettingsView(model: model, dataFolder: dataFolder,
+                                                                  editSnippets: editSnippets, editQuicklinks: editQuicklinks))
+            let w = NSWindow(contentViewController: host)
+            w.title = "Apogee Settings"
+            w.styleMask = [.titled, .closable, .miniaturizable]
+            w.isReleasedWhenClosed = false
+            w.center()
+            window = w
+        }
+        model.reload()
+        // A menu bar app has no Dock icon, so ask to come forward explicitly.
+        NSApp.activate(ignoringOtherApps: true)
+        window?.makeKeyAndOrderFront(nil)
+    }
+}

@@ -34,6 +34,16 @@ final class SensorMonitor: ObservableObject {
     private var cameraListenerIDs: Set<CMIOObjectID> = []
     private var recomputeWork: DispatchWorkItem?
 
+    /// Off, it stops reading who is using the mic or camera and reports both as idle. The property listeners
+    /// stay registered (they cannot all be removed) but do nothing.
+    private(set) var isEnabled = true
+
+    func setEnabled(_ on: Bool) {
+        guard on != isEnabled else { return }
+        isEnabled = on
+        recompute()
+    }
+
     func start() {
         // Audio: process list changes, device list changes, and per-device "running somewhere".
         listenAudio(systemObject, kAudioHardwarePropertyDevices) { $0.attachInputDeviceListeners(); $0.scheduleRecompute() }
@@ -122,6 +132,10 @@ final class SensorMonitor: ObservableObject {
     }
 
     private func recompute() {
+        guard isEnabled else {
+            micApps = []; micActive = false; cameraActive = false
+            return
+        }
         let apps: [AppUse]
         let mic: Bool
         if #available(macOS 14.2, *) {

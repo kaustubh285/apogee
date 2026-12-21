@@ -14,6 +14,7 @@ final class Services {
 
     let settings = SettingsStore(fileURL: Services.supportFolder.appendingPathComponent("settings.json"))
     let snippets = SnippetStore(fileURL: Services.supportFolder.appendingPathComponent("snippets.json"))
+    lazy var prefs = SettingsModel(store: settings)
     let links = SnippetStore(fileURL: Services.supportFolder.appendingPathComponent("links.json"), starter: LinksProvider.starter)
     let rateStore = RateStore(fileURL: Services.supportFolder.appendingPathComponent("rates.json"))
 

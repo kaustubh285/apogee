@@ -93,6 +93,7 @@ struct LauncherView: View {
     @ObservedObject var presentation: LauncherPresentation
     @ObservedObject var sensors: SensorMonitor
     let monitor: SystemMonitor
+    @ObservedObject var prefs: SettingsModel
     @FocusState private var fieldFocused: Bool
 
     private var reduceMotion: Bool { LauncherPresentation.reduceMotion }
@@ -160,8 +161,10 @@ struct LauncherView: View {
                 .focused($fieldFocused)
                 .autocorrectionDisabled()
             if model.query.isEmpty {
+                if prefs.value.showFieldStats {
                 // Room on the right of the empty field: the date and the battery, at a glance.
                 FieldStats(monitor: monitor)
+                }
             } else {
                 KeyChip(text: "esc", subtle: true)
             }
@@ -219,7 +222,7 @@ struct LauncherView: View {
                 }
                 Spacer()
                 // A live signal, as in the design: a glowing dot and who is using the mic or camera.
-                if let signal = sensors.signalText, let palette = sensors.palette {
+                if prefs.value.micCameraIndicators, let signal = sensors.signalText, let palette = sensors.palette {
                     HStack(spacing: 6) {
                         Circle()
                             .fill(palette.accent)
@@ -228,7 +231,7 @@ struct LauncherView: View {
                         Text(verbatim: signal).lineLimit(1)
                     }
                 }
-                FooterStats(monitor: monitor)
+                if prefs.value.showFooterStats { FooterStats(monitor: monitor) }
             }
             .font(.system(size: 11))
             .foregroundStyle(LauncherTheme.text2)

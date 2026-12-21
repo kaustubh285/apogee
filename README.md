@@ -19,7 +19,7 @@ scripts/install.sh                 # release build into ~/Applications/Apogee.ap
 
 `run.sh` and `bundle.sh` sign with that certificate when it exists (it lives in its own keychain, `notch-signing.keychain-db`, with an empty password; your login keychain is not touched) and fall back to an ad-hoc signature otherwise. Grant permissions once to the installed copy.
 
-Menu bar icon: Open Launcher, Show Welcome, **Launch at Login** (checked when on; uses `SMAppService`, so it appears under System Settings, General, Login Items) and Quit. Launch at login points at the app's current path, so turn it on from `~/Applications/Apogee.app`, not the build folder.
+Menu bar icon: Open Launcher, Settings… (⌘,), Show Welcome, **Launch at Login** (checked when on; uses `SMAppService`, so it appears under System Settings, General, Login Items) and Quit. Launch at login points at the app's current path, so turn it on from `~/Applications/Apogee.app`, not the build folder.
 
 ## Interaction
 
@@ -82,12 +82,28 @@ Currency rates come from [ExchangeRate-API](https://www.exchangerate-api.com)'s 
 
 **Query memory.** Reopening the launcher within 90 seconds brings back the last query, selected so typing replaces it. It is kept after dismissing the panel or copying a quick answer, and dropped after launching an app or a web search. It lives in memory only.
 
-**Settings.** `~/Library/Application Support/Apogee/settings.json` is created on first run and re-read each time the panel opens:
+## Settings
+
+Open them from the menu bar icon (Settings…, ⌘,) or by typing `prefs` (or `apogee`) in the launcher. Every change is saved the moment you make it and takes effect at once.
+
+- **General:** launch at login, the shortcut (⌥Space, ⌃Space, ⌥⌘Space or ⌃⌥Space; ⌘Space is Spotlight's, and you are told if another app already owns your pick), and how long the last search is remembered (off, 30 s, 90 s, 5 min).
+- **What the launcher searches:** a switch for each source: apps, snippets, quicklinks, audio and Bluetooth, system info and ports, calculator, units, dates, currency, time zones and web search. A switched-off source stays quiet; its data is kept.
+- **Answers:** home currency, home time zone, whether to download exchange rates, and the web search engine (Google, DuckDuckGo, Bing, Brave, Kagi or your own address with `%s`).
+- **In the launcher:** the date and battery in the empty field, and CPU and memory in the footer.
+- **Notch:** show the notch at all, glance on hover, and whether to watch for the mic and camera (off: Apogee stops checking, and the dots, menu bar icon and footer signal go quiet).
+- **Your data:** buttons to open the data folder and to edit snippets and quicklinks.
+
+It is all one plain file, `~/Library/Application Support/Apogee/settings.json`, which you can also edit by hand (it is re-read each time the launcher opens, and the Settings window when it opens). A shortcut changed by hand needs a relaunch.
 
 ```json
-{ "homeCurrency": "GBP", "homeTimeZone": "Europe/London", "cityAliases": { "work": "Asia/Singapore" },
-  "webSearchURL": "https://www.google.com/search?q=%s", "rememberQuerySeconds": 90 }
+{ "homeCurrency": "USD", "homeTimeZone": "America/New_York", "cityAliases": { "work": "Asia/Singapore" },
+  "webSearchURL": "https://duckduckgo.com/?q=%s", "rememberQuerySeconds": 90,
+  "disabledFeatures": ["currency", "web"], "hotkey": "option-space",
+  "showFieldStats": true, "showFooterStats": true, "showNotch": true, "glanceOnHover": true,
+  "micCameraIndicators": true, "downloadRates": true }
 ```
+
+Feature names for `disabledFeatures`: `apps`, `snippets`, `quicklinks`, `audio`, `system`, `math`, `units`, `dates`, `currency`, `time`, `web`.
 
 ## The notch
 
@@ -106,6 +122,7 @@ No private APIs, no global keystroke monitoring (the hotkey uses Carbon, which n
 | Path | Role |
 |---|---|
 | `Sources/ApogeeCore/` | UI-free library: search providers (apps, math, currency, time, snippets, commands, web), `SearchViewModel`, settings. Unit tested |
+| `Sources/Apogee/Settings/` | `SettingsModel` (saves and publishes every change), the Settings window, hotkey choices |
 | `Sources/Apogee/Launcher/` | `LauncherPanel`, `LauncherView`, `LauncherController` (keys, screen choice, dismissal), the welcome card, theme |
 | `Sources/Apogee/Commands/` | Adapters from the pure command providers to `AudioController`, `SystemMonitor` and the process readers |
 | `Sources/Apogee/Services/` | `Services`, the shared monitors and stores |
@@ -118,4 +135,4 @@ The geometry and "fixed canvas, animated shape" ideas come from [supreme-notch](
 
 ## Next
 
-Nothing queued. Ideas: a quicklink for files and folders, snippet folders, a way to reorder results.
+Nothing queued. Ideas: a recorder for a custom shortcut, a quicklink for files and folders, snippet folders, a way to reorder results.

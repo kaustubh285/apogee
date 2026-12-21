@@ -15,6 +15,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var sensorObserver: AnyCancellable?
     private var commandObservers: [AnyCancellable] = []
     private var systemSnapshot: SystemSnapshot?
+    private var settingsWindow: SettingsController?
+    private var settingsObserver: AnyCancellable?
+    private var openLauncherItem: NSMenuItem?
+    private var appliedHotkey: String?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let notch = NotchController(services: services)
@@ -74,8 +78,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let audioCommands = CommandAdapters.audioProvider(services.audioController)
         let systemCommands = snapshot.provider()
 
-        // Providers in resolution order, as in the plan: snippets, commands, math, currency, time, apps, web last.
-        let launcher = LauncherController(providers: [snippets, links, audioCommands, systemCommands, math, units, dates, currency, time, apps, web], sensors: services.sensorMonitor, monitor: services.systemMonitor)
+        // Providers in resolution order: settings command, snippets, quicklinks, commands, math, units, dates,
+        // currency, time, apps, web last. Each can be switched off in Settings.
+        let prefs = services.prefs
+        let current: @Sendable () -> Settings = { settings.current }
+        func gate(_ feature: Feature, _ provider: any SearchProvider) -> any SearchProvider {
+            GatedProvider(feature, settings: current, provider)
+        }
+        let settingsCommand = SettingsCommandProvider(open: { [weak self] in self?.settingsWindow?.show() })
+        let launcher = LauncherController(
+            providers: [settingsCommand, gate(.snippets, snippets), gate(.quicklinks, links), gate(.audio, audioCommands),
+                        gate(.system, systemCommands), gate(.math, math), gate(.units, units), gate(.dates, dates),
+                        gate(.currency, currency), gate(.time, time), gate(.apps, apps), gate(.web, web)],
+            sensors: services.sensorMonitor, monitor: services.systemMonitor, prefs: prefs)
 
         // Live data under an open panel: headphones connecting, volume changing, processes loading.
         let audio = services.audioController
@@ -96,7 +111,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             settings.reload()
             snippetStore.reload()
             linkStore.reload()
-            Task.detached { await rateStore.refreshIfNeeded() }
+            if settings.current.downloadRates { Task.detached { await rateStore.refreshIfNeeded() } }
         }
         launcher.onDidClose = { [monitor = services.systemMonitor] in monitor.release() }
         self.launcher = launcher
@@ -104,18 +119,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Clicking the notch (or its glance) opens the launcher.
         notch.onActivate = { [weak launcher] in launcher?.open() }
 
-        // Option + Space toggles the launcher.
-        hotKey = HotKey(keyCode: HotKey.Key.space, modifiers: [.option]) { [weak launcher] in
-            launcher?.toggle()
-        }
-
         installStatusItem()
+        settingsWindow = SettingsController(
+            model: prefs, dataFolder: Services.supportFolder,
+            editSnippets: { if let url = snippetStore.fileURL { NSWorkspace.shared.open(url) } },
+            editQuicklinks: { if let url = linkStore.fileURL { NSWorkspace.shared.open(url) } })
+
+        // Settings changes apply at once: the shortcut, the notch, the sensors, and the menu text.
+        applySettings(prefs.value)
+        settingsObserver = prefs.$value.dropFirst().sink { [weak self] value in self?.applySettings(value) }
 
         // First run: the notch pulses once, then the card explains the three things to know.
-        let welcome = WelcomeController()
+        let welcome = WelcomeController(hotkeyLabel: { HotkeyChoice.from(settings.current.hotkey).label })
         welcome.onPulse = { [weak notch] in notch?.pulse() }
         self.welcome = welcome
         welcome.showIfFirstRun()
+        if CommandLine.arguments.contains("--settings") { settingsWindow?.show() }   // handy for development
     }
 
     /// A tiny menu bar item so the app can be quit without Activity Monitor.
@@ -123,7 +142,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         item.button?.image = MenuBarIcon.image(mic: false, camera: false)
         let menu = NSMenu()
-        menu.addItem(withTitle: "Open Launcher  (⌥Space)", action: #selector(openLauncher), keyEquivalent: "").target = self
+        let open = menu.addItem(withTitle: "Open Launcher", action: #selector(openLauncher), keyEquivalent: "")
+        open.target = self
+        openLauncherItem = open
+        menu.addItem(withTitle: "Settings…", action: #selector(openSettings), keyEquivalent: ",").target = self
         menu.addItem(withTitle: "Show Welcome", action: #selector(showWelcome), keyEquivalent: "").target = self
         menu.addItem(.separator())
         let login = menu.addItem(withTitle: "Launch at Login", action: #selector(toggleLaunchAtLogin), keyEquivalent: "")
@@ -147,23 +169,38 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func toggleLaunchAtLogin() {
-        let service = SMAppService.mainApp
-        do {
-            if service.status == .enabled { try service.unregister() } else { try service.register() }
-        } catch {
-            NSLog("Apogee: launch at login failed: %@", error.localizedDescription)
-        }
+        let model = services.prefs
+        model.refreshLaunchAtLogin()
+        model.setLaunchAtLogin(model.launchAtLogin == .off)
         refreshLaunchAtLogin()
     }
 
     /// Checked when enabled; "Needs approval" when macOS wants the user to allow it in System Settings.
     private func refreshLaunchAtLogin() {
         guard let item = launchAtLoginItem else { return }
-        switch SMAppService.mainApp.status {
-        case .enabled: item.state = .on; item.title = "Launch at Login"
-        case .requiresApproval: item.state = .off; item.title = "Launch at Login (approve in System Settings)"
-        default: item.state = .off; item.title = "Launch at Login"
+        services.prefs.refreshLaunchAtLogin()
+        switch services.prefs.launchAtLogin {
+        case .on: item.state = .on; item.title = "Launch at Login"
+        case .needsApproval: item.state = .off; item.title = "Launch at Login (approve in System Settings)"
+        case .off: item.state = .off; item.title = "Launch at Login"
         }
+    }
+
+    @objc private func openSettings() { launcher?.close(); settingsWindow?.show() }
+
+    /// Puts the current settings into effect. Cheap, so it runs on every change.
+    private func applySettings(_ value: Settings) {
+        let choice = HotkeyChoice.from(value.hotkey)
+        if appliedHotkey != value.hotkey {
+            appliedHotkey = value.hotkey
+            hotKey = nil   // release the old shortcut first so a new one that overlaps it can register
+            hotKey = HotKey(keyCode: HotKey.Key.space, modifiers: choice.modifiers) { [weak self] in self?.launcher?.toggle() }
+            services.prefs.hotkeyTaken = !(hotKey?.isRegistered ?? false)
+        }
+        openLauncherItem?.title = "Open Launcher  (\(choice.label.replacingOccurrences(of: " ", with: "")))"
+        notch?.setVisible(value.showNotch)
+        notch?.setGlanceEnabled(value.glanceOnHover)
+        services.sensorMonitor.setEnabled(value.micCameraIndicators)
     }
 
     @objc private func openLauncher() { launcher?.toggle() }

@@ -1,5 +1,42 @@
 import Foundation
 
+/// Things in the launcher that can be switched off in Settings.
+public enum Feature: String, CaseIterable, Codable, Sendable {
+    case apps, snippets, quicklinks, audio, system, math, units, dates, currency, time, web
+
+    public var title: String {
+        switch self {
+        case .apps: "Apps"
+        case .snippets: "Snippets"
+        case .quicklinks: "Quicklinks"
+        case .audio: "Audio and Bluetooth"
+        case .system: "System info and ports"
+        case .math: "Calculator"
+        case .units: "Unit conversion"
+        case .dates: "Date math"
+        case .currency: "Currency"
+        case .time: "Time zones"
+        case .web: "Web search"
+        }
+    }
+
+    public var detail: String {
+        switch self {
+        case .apps: "Find and open apps"
+        case .snippets: "snip, and your saved text triggers"
+        case .quicklinks: "link, and your saved web addresses"
+        case .audio: "vol, mute, out, in, bt"
+        case .system: "sys, cpu, ports, kill"
+        case .math: "12*(3+4), 20% of 150"
+        case .units: "5 km in miles, 72 f to c"
+        case .dates: "dec 25, in 3 weeks"
+        case .currency: "100 usd to eur"
+        case .time: "time tokyo"
+        case .web: "Search the web when nothing else matches"
+        }
+    }
+}
+
 /// User settings, stored as plain JSON in Application Support. Missing keys fall back
 /// to defaults, so the file can be edited by hand and old files keep working.
 public struct Settings: Codable, Equatable, Sendable {
@@ -16,9 +53,29 @@ public struct Settings: Codable, Equatable, Sendable {
     /// so typing replaces it). 0 turns it off.
     public var rememberQuerySeconds: Double = 90
 
+    /// Launcher sources switched off in Settings (raw `Feature` names).
+    public var disabledFeatures: Set<Feature> = []
+    /// The global shortcut: one of `HotkeyChoice`'s ids, such as "option-space".
+    public var hotkey = "option-space"
+    /// The date and battery in the empty field, and CPU and memory in the footer.
+    public var showFieldStats = true
+    public var showFooterStats = true
+    /// The ambient notch at the top of the screen, and its hover glance.
+    public var showNotch = true
+    public var glanceOnHover = true
+    /// Watching for the microphone and camera being in use (notch dots, menu bar icon, footer).
+    public var micCameraIndicators = true
+    /// The once-a-day exchange rate download. Off: only cached rates are used.
+    public var downloadRates = true
+
     public init() {}
 
-    private enum CodingKeys: String, CodingKey { case homeCurrency, homeTimeZone, cityAliases, webSearchURL, rememberQuerySeconds }
+    public func isEnabled(_ feature: Feature) -> Bool { !disabledFeatures.contains(feature) }
+
+    private enum CodingKeys: String, CodingKey {
+        case homeCurrency, homeTimeZone, cityAliases, webSearchURL, rememberQuerySeconds
+        case disabledFeatures, hotkey, showFieldStats, showFooterStats, showNotch, glanceOnHover, micCameraIndicators, downloadRates
+    }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -28,11 +85,39 @@ public struct Settings: Codable, Equatable, Sendable {
         cityAliases = try c.decodeIfPresent([String: String].self, forKey: .cityAliases) ?? d.cityAliases
         webSearchURL = try c.decodeIfPresent(String.self, forKey: .webSearchURL) ?? d.webSearchURL
         rememberQuerySeconds = try c.decodeIfPresent(Double.self, forKey: .rememberQuerySeconds) ?? d.rememberQuerySeconds
+        // Unknown names (a typo, or a feature from a newer version) are ignored rather than failing the whole file.
+        let names = try c.decodeIfPresent([String].self, forKey: .disabledFeatures) ?? []
+        disabledFeatures = Set(names.compactMap(Feature.init(rawValue:)))
+        hotkey = try c.decodeIfPresent(String.self, forKey: .hotkey) ?? d.hotkey
+        showFieldStats = try c.decodeIfPresent(Bool.self, forKey: .showFieldStats) ?? d.showFieldStats
+        showFooterStats = try c.decodeIfPresent(Bool.self, forKey: .showFooterStats) ?? d.showFooterStats
+        showNotch = try c.decodeIfPresent(Bool.self, forKey: .showNotch) ?? d.showNotch
+        glanceOnHover = try c.decodeIfPresent(Bool.self, forKey: .glanceOnHover) ?? d.glanceOnHover
+        micCameraIndicators = try c.decodeIfPresent(Bool.self, forKey: .micCameraIndicators) ?? d.micCameraIndicators
+        downloadRates = try c.decodeIfPresent(Bool.self, forKey: .downloadRates) ?? d.downloadRates
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(homeCurrency, forKey: .homeCurrency)
+        try c.encode(homeTimeZone, forKey: .homeTimeZone)
+        try c.encode(cityAliases, forKey: .cityAliases)
+        try c.encode(webSearchURL, forKey: .webSearchURL)
+        try c.encode(rememberQuerySeconds, forKey: .rememberQuerySeconds)
+        try c.encode(disabledFeatures.map(\.rawValue).sorted(), forKey: .disabledFeatures)
+        try c.encode(hotkey, forKey: .hotkey)
+        try c.encode(showFieldStats, forKey: .showFieldStats)
+        try c.encode(showFooterStats, forKey: .showFooterStats)
+        try c.encode(showNotch, forKey: .showNotch)
+        try c.encode(glanceOnHover, forKey: .glanceOnHover)
+        try c.encode(micCameraIndicators, forKey: .micCameraIndicators)
+        try c.encode(downloadRates, forKey: .downloadRates)
     }
 }
 
 /// Reads settings.json, writing the defaults on first run so the file is easy to find.
 /// `reload()` is cheap and is called each time the launcher opens, so edits apply live.
+/// `update` is what the Settings window uses: change, save, done.
 public final class SettingsStore: @unchecked Sendable {
     private let lock = NSLock()
     private var value = Settings()
@@ -62,11 +147,63 @@ public final class SettingsStore: @unchecked Sendable {
         lock.lock(); value = loaded; lock.unlock()
     }
 
+    /// Applies a change and saves it. Reads the file first so a hand edit since the last reload is kept.
+    @discardableResult
+    public func update(_ change: (inout Settings) -> Void) -> Settings {
+        reload()
+        lock.lock()
+        change(&value)
+        value.homeCurrency = value.homeCurrency.uppercased()
+        let updated = value
+        lock.unlock()
+        if let fileURL { write(updated, to: fileURL) }
+        return updated
+    }
+
+    public var url: URL? { fileURL }
+
     private func write(_ settings: Settings, to url: URL) {
         let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
         guard let data = try? encoder.encode(settings) else { return }
         try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         try? data.write(to: url, options: .atomic)
+    }
+}
+
+/// Wraps a provider so Settings can switch it off. Disabled, it returns nothing and the others carry on.
+public struct GatedProvider: SearchProvider {
+    private let feature: Feature
+    private let settings: @Sendable () -> Settings
+    private let inner: any SearchProvider
+
+    public init(_ feature: Feature, settings: @escaping @Sendable () -> Settings, _ inner: any SearchProvider) {
+        self.feature = feature
+        self.settings = settings
+        self.inner = inner
+    }
+
+    public func results(for query: String) -> [SearchResult] {
+        settings().isEnabled(feature) ? inner.results(for: query) : []
+    }
+}
+
+/// `prefs`, `preferences` or `apogee` opens the Settings window. (`settings` is left to System Settings.)
+public struct SettingsCommandProvider: SearchProvider {
+    private let open: @MainActor @Sendable () -> Void
+
+    public init(open: @escaping @MainActor @Sendable () -> Void) { self.open = open }
+
+    public func results(for query: String) -> [SearchResult] {
+        let q = query.trimmingCharacters(in: .whitespaces).lowercased()
+        guard ["prefs", "preferences", "apogee", "apogee settings", "apogee prefs"].contains(q) else { return [] }
+        let open = open
+        return [SearchResult(
+            id: "apogee:settings",
+            title: "Apogee Settings",
+            subtitle: "Turn features on and off, pick the shortcut and your home currency",
+            icon: .symbol("gearshape"),
+            primary: SearchAction("Open") { open() }
+        )]
     }
 }

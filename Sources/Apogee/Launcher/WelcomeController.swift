@@ -18,8 +18,8 @@ final class WelcomeController {
     var isOpen: Bool { panel.isVisible }
     static var hasBeenShown: Bool { UserDefaults.standard.bool(forKey: seenKey) }
 
-    init() {
-        let host = NSHostingView(rootView: WelcomeView(presentation: presentation))
+    init(hotkeyLabel: @escaping () -> String) {
+        let host = NSHostingView(rootView: WelcomeView(presentation: presentation, hotkeyLabel: hotkeyLabel))
         host.sizingOptions = []
         panel.contentView = host
     }
@@ -90,6 +90,7 @@ struct WelcomeView: View {
     static let size = CGSize(width: 520, height: 200)
 
     @ObservedObject var presentation: LauncherPresentation
+    let hotkeyLabel: () -> String
     private var reduceMotion: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
 
     var body: some View {
@@ -102,7 +103,7 @@ struct WelcomeView: View {
                     .font(.system(size: 20, weight: .semibold))
             }
             VStack(alignment: .leading, spacing: 8) {
-                line("⌥ Space", "Open the launcher from anywhere")
+                line(hotkeyLabel(), "Open the launcher from anywhere")
                 line("Hover", "Glance at the top of the screen")
                 line("Type", "Apps, math, currency, time")
             }

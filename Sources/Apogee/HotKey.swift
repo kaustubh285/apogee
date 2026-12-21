@@ -9,6 +9,8 @@ final class HotKey {
     }
 
     private var ref: EventHotKeyRef?
+    /// False when macOS refused the combination, usually because another app owns it.
+    private(set) var isRegistered = false
     private let handler: () -> Void
 
     private static var handlers: [UInt32: () -> Void] = [:]
@@ -26,6 +28,7 @@ final class HotKey {
 
         let hotKeyID = EventHotKeyID(signature: OSType(0x4E4F_5443), id: id) // "NOTC"
         let status = RegisterEventHotKey(keyCode, Self.carbonFlags(modifiers), hotKeyID, GetApplicationEventTarget(), 0, &ref)
+        isRegistered = status == noErr
         if status != noErr {
             NSLog("Apogee: failed to register hotkey (status \(status)); it may be taken by another app")
         }

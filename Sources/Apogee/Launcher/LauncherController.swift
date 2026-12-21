@@ -28,11 +28,11 @@ final class LauncherController {
 
     var isOpen: Bool { panel.isVisible }
 
-    init(providers: [any SearchProvider], sensors: SensorMonitor, monitor: SystemMonitor) {
+    init(providers: [any SearchProvider], sensors: SensorMonitor, monitor: SystemMonitor, prefs: SettingsModel) {
         model = SearchViewModel(providers: providers)
         model.onDismiss = { [weak self] in self?.close() }
 
-        let host = NSHostingView(rootView: LauncherView(model: model, presentation: presentation, sensors: sensors, monitor: monitor))
+        let host = NSHostingView(rootView: LauncherView(model: model, presentation: presentation, sensors: sensors, monitor: monitor, prefs: prefs))
         host.sizingOptions = []
         panel.contentView = host
 

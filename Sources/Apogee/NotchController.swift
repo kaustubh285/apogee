@@ -21,6 +21,9 @@ final class NotchController {
     private var monitors: [Any] = []
     private var hoverWork: DispatchWorkItem?
 
+    /// Settings: hover opens the glance only while this is true.
+    var glanceEnabled = true
+
     /// Called when the notch or glance is clicked: the app opens the launcher.
     var onActivate: (() -> Void)?
 
@@ -57,6 +60,26 @@ final class NotchController {
         ) { [weak self] _ in
             MainActor.assumeIsolated { self?.screenChanged() }
         }
+    }
+
+    /// Shows or hides the whole notch (Settings). Hidden, it also stops watching the mouse.
+    func setVisible(_ visible: Bool) {
+        if visible {
+            guard !panel.isVisible else { return }
+            panel.orderFrontRegardless()
+            installMonitors()
+        } else {
+            close()
+            monitors.forEach(NSEvent.removeMonitor)
+            monitors.removeAll()
+            panel.orderOut(nil)
+        }
+    }
+
+    /// Turning the glance off while it is open closes it.
+    func setGlanceEnabled(_ on: Bool) {
+        glanceEnabled = on
+        if !on { close() }
     }
 
     /// The closed pill swells once and settles (first-run card).
@@ -130,7 +153,7 @@ final class NotchController {
             } else {
                 schedule(after: closeDelay) { [weak self] in self?.close() }
             }
-        } else if closedHotRect.contains(point) {
+        } else if glanceEnabled, closedHotRect.contains(point) {
             if hoverWork == nil {
                 schedule(after: openDelay) { [weak self] in self?.openGlance() }
             }

@@ -233,3 +233,47 @@ private func system(log: Log = Log(), outcome: TerminateOutcome = .sent) -> Syst
         #expect(log.all == ["warm:ports", "warm:processes"])
     }
 }
+
+@Suite struct SettingsPanelTests {
+    @Test func oldFilesKeepWorkingAndNewKeysDefault() throws {
+        let old = #"{"homeCurrency":"usd","webSearchURL":"https://duckduckgo.com/?q=%s"}"#
+        let s = try JSONDecoder().decode(Settings.self, from: Data(old.utf8))
+        #expect(s.webSearchURL == "https://duckduckgo.com/?q=%s")
+        #expect(s.disabledFeatures.isEmpty && s.showNotch && s.downloadRates && s.hotkey == "option-space")
+    }
+
+    @Test func roundTripsAndIgnoresUnknownFeatureNames() throws {
+        var s = Settings()
+        s.disabledFeatures = [.currency, .web]
+        s.showNotch = false
+        let back = try JSONDecoder().decode(Settings.self, from: JSONEncoder().encode(s))
+        #expect(back == s)
+        let odd = #"{"disabledFeatures":["math","nonsense"]}"#
+        #expect(try JSONDecoder().decode(Settings.self, from: Data(odd.utf8)).disabledFeatures == [.math])
+    }
+
+    @Test func storeUpdatesAndSaves() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("apogee-\(UUID().uuidString).json")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let store = SettingsStore(fileURL: url)
+        store.update { $0.disabledFeatures.insert(.units); $0.homeCurrency = "usd" }
+        let reopened = SettingsStore(fileURL: url)
+        #expect(!reopened.current.isEnabled(.units))
+        #expect(reopened.current.homeCurrency == "USD")
+    }
+
+    @Test func gatedProviderGoesQuietWhenOff() {
+        final class Box: @unchecked Sendable { var settings = Settings() }
+        let box = Box()
+        let gated = GatedProvider(.units, settings: { box.settings }, UnitProvider(copy: { _ in }))
+        #expect(gated.results(for: "5 km").count == 1)
+        box.settings.disabledFeatures = [.units]
+        #expect(gated.results(for: "5 km").isEmpty)
+    }
+
+    @Test func prefsCommandFindsTheWindow() {
+        let p = SettingsCommandProvider(open: {})
+        #expect(p.results(for: "prefs").first?.title == "Apogee Settings")
+        #expect(p.results(for: "settings").isEmpty)      // stays System Settings'
+    }
+}
