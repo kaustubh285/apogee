@@ -16,6 +16,13 @@ enum LauncherMetrics {
     static let width: CGFloat = 680
     static let fieldHeight: CGFloat = 64
     static let rowHeight: CGFloat = 48
+
+    /// Rows with a slider are taller (56) and rows with a button a little (52), as in the design.
+    static func rowHeight(for result: SearchResult) -> CGFloat {
+        if result.slider != nil { return 56 }
+        if result.accessories.contains(where: { if case .pill = $0 { true } else { false } }) { return 52 }
+        return rowHeight
+    }
     static let headerHeight: CGFloat = 30
     static let cardHeight: CGFloat = 132
     static let noMatchHeight: CGFloat = 76
@@ -41,7 +48,7 @@ enum LauncherMetrics {
                 previous = row.section
             }
             let headers = items - rows.count
-            total += 16 + CGFloat(rows.count) * rowHeight + CGFloat(headers) * headerHeight
+            total += 16 + rows.reduce(CGFloat(0)) { $0 + rowHeight(for: $1) } + CGFloat(headers) * headerHeight
                 + CGFloat(max(0, items - 1)) * rowSpacing
             if noMatches { total += noMatchHeight }
         }
@@ -133,7 +140,9 @@ struct LauncherView: View {
                 if let section = result.section, position == 0 || rows[position - 1].element.section != section {
                     SectionHeader(title: section)
                 }
-                ResultRow(result: result, selected: index == model.selection)
+                ResultRow(result: result, selected: index == model.selection,
+                          armed: model.armedID == result.id,
+                          onSlider: { model.refresh(keepSelection: true) })
                     .onHover { if $0 { model.select(index) } }
                     .onTapGesture { model.select(index); model.runPrimary() }
             }
@@ -255,6 +264,14 @@ private struct NoMatchesNotice: View {
 private struct ResultRow: View {
     let result: SearchResult
     let selected: Bool
+    var armed = false
+    var onSlider: () -> Void = {}
+
+    private var subtitle: String? {
+        // An armed risky action says what the next ↵ will do.
+        if armed, let message = result.primary.armMessage ?? result.secondary?.armMessage { return message }
+        return result.subtitle
+    }
 
     var body: some View {
         HStack(spacing: 12) {
@@ -265,24 +282,100 @@ private struct ResultRow: View {
                     .font(.system(size: 14, weight: .medium))
                     .frame(height: 20)
                     .lineLimit(1)
-                if let subtitle = result.subtitle {
+                if let subtitle {
                     Text(subtitle)
                         .font(.system(size: 12))
-                        .foregroundStyle(LauncherTheme.text2)
+                        .foregroundStyle(armed ? Color.red : LauncherTheme.text2)
                         .frame(height: 16)
                         .lineLimit(1)
                 }
             }
             Spacer(minLength: 8)
-            if selected, !result.primary.title.isEmpty {
+            ForEach(Array(result.accessories.enumerated()), id: \.offset) { _, accessory in
+                AccessoryView(accessory: accessory, onSlider: onSlider)
+            }
+            if selected, result.accessories.isEmpty, !result.primary.title.isEmpty {
                 KeyChip(text: "↵ \(result.primary.title)", wide: true)
             }
         }
         .padding(.horizontal, 12)
-        .frame(height: LauncherMetrics.rowHeight)
+        .frame(height: LauncherMetrics.rowHeight(for: result))
         .background(RoundedRectangle(cornerRadius: 10, style: .continuous)
-            .fill(selected ? LauncherTheme.rowSelected : .clear))
+            .fill(armed ? Color.red.opacity(0.16) : (selected ? LauncherTheme.rowSelected : .clear)))
         .contentShape(Rectangle())
+    }
+}
+
+/// The controls from the design's command rows: slider, value, battery and a verb button.
+private struct AccessoryView: View {
+    let accessory: SearchAccessory
+    let onSlider: () -> Void
+
+    var body: some View {
+        switch accessory {
+        case .slider(let spec):
+            VolumeSlider(spec: spec, onChange: onSlider)
+        case .value(let text):
+            Text(text)
+                .font(.system(size: 14, weight: .medium).monospacedDigit())
+                .frame(minWidth: 40, alignment: .trailing)
+        case .battery(let fraction, let text):
+            HStack(spacing: 6) {
+                BatteryGlyph(fraction: fraction)
+                Text(text).font(.system(size: 12))
+            }
+            .foregroundStyle(LauncherTheme.text2)
+        case .pill(let title, let prominent):
+            Text(title)
+                .font(.system(size: 12, weight: .semibold))
+                .padding(.horizontal, 14)
+                .frame(height: 28)
+                .background(Capsule().fill(prominent ? LauncherTheme.accent : LauncherTheme.chip))
+                .foregroundStyle(prominent ? LauncherTheme.onAccent : LauncherTheme.text)
+        }
+    }
+}
+
+private struct VolumeSlider: View {
+    let spec: SearchSlider
+    let onChange: () -> Void
+    @State private var dragValue: Double?
+
+    private let width: CGFloat = 200
+
+    var body: some View {
+        let value = dragValue ?? spec.value
+        ZStack(alignment: .leading) {
+            Capsule().fill(LauncherTheme.hairline).frame(height: 4)
+            Capsule().fill(LauncherTheme.accent).frame(width: width * value, height: 4)
+            Circle()
+                .fill(Color.white)
+                .shadow(color: .black.opacity(0.4), radius: 2, y: 1)
+                .frame(width: 16, height: 16)
+                .offset(x: width * value - 8)
+        }
+        .frame(width: width, height: 20)
+        .contentShape(Rectangle())
+        .gesture(DragGesture(minimumDistance: 0).onChanged { drag in
+            let v = min(max(drag.location.x / width, 0), 1)
+            dragValue = v
+            spec.change(v)
+            onChange()
+        }.onEnded { _ in dragValue = nil })
+    }
+}
+
+private struct BatteryGlyph: View {
+    let fraction: Double?
+
+    var body: some View {
+        ZStack(alignment: .leading) {
+            RoundedRectangle(cornerRadius: 3).stroke(LauncherTheme.text2, lineWidth: 1).frame(width: 21, height: 11)
+            RoundedRectangle(cornerRadius: 1.5).fill(LauncherTheme.text)
+                .frame(width: 17 * (fraction ?? 0), height: 7).padding(.leading, 2)
+            RoundedRectangle(cornerRadius: 1).fill(LauncherTheme.text2).frame(width: 2, height: 4).offset(x: 22)
+        }
+        .frame(width: 24, height: 12, alignment: .leading)
     }
 }
 

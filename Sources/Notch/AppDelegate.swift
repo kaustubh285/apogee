@@ -11,6 +11,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var hotKey: HotKey?
     private var statusItem: NSStatusItem?
     private var sensorObserver: AnyCancellable?
+    private var commandObservers: [AnyCancellable] = []
+    private var systemSnapshot: SystemSnapshot?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let notch = NotchController(services: services)
@@ -53,8 +55,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         )
         let web = WebFallbackProvider(settings: { settings.current }, open: { url in NSWorkspace.shared.open(url) })
 
-        // Providers in resolution order (commands will join after snippets, web fallback last).
-        let launcher = LauncherController(providers: [snippets, math, currency, time, apps, web])
+        let snapshot = SystemSnapshot(monitor: services.systemMonitor)
+        systemSnapshot = snapshot
+        let audioCommands = CommandAdapters.audioProvider(services.audioController)
+        let systemCommands = snapshot.provider()
+        let noteCommands = CommandAdapters.noteProvider(services.noteStore)
+
+        // Providers in resolution order, as in the plan: snippets, commands, math, currency, time, apps, web last.
+        let launcher = LauncherController(providers: [snippets, audioCommands, systemCommands, noteCommands, math, currency, time, apps, web])
+
+        // Live data under an open panel: headphones connecting, volume changing, processes loading.
+        let audio = services.audioController
+        snapshot.onChange = { [weak launcher] in launcher?.refreshResults() }
+        commandObservers = [
+            audio.$headphones.dropFirst().receive(on: DispatchQueue.main).sink { [weak launcher] _ in launcher?.refreshResults() },
+            audio.$busyHeadphones.dropFirst().receive(on: DispatchQueue.main).sink { [weak launcher] _ in launcher?.refreshResults() },
+            audio.$volume.dropFirst().receive(on: DispatchQueue.main).sink { [weak launcher] _ in launcher?.refreshResults() },
+            audio.$isMuted.dropFirst().receive(on: DispatchQueue.main).sink { [weak launcher] _ in launcher?.refreshResults() },
+        ]
         // On each open: rebuild the app list, pick up settings edits, and refresh rates if they are over a day old.
         launcher.rememberFor = { settings.current.rememberQuerySeconds }
         launcher.onWillOpen = { [appIndex = services.appIndex] in

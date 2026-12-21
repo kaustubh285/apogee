@@ -47,6 +47,12 @@ final class LauncherController {
 
     func toggle() { isOpen ? close() : open() }
 
+    /// Live data changed under the panel (headphones connected, processes loaded).
+    func refreshResults() {
+        guard isOpen else { return }
+        model.refresh(keepSelection: true)
+    }
+
     func open() {
         guard !isOpen else { return }
         onWillOpen?()
@@ -140,6 +146,8 @@ final class LauncherController {
         case 53: close(); return true                                   // Esc
         case 125: model.moveDown(); return true                         // ↓
         case 126: model.moveUp(); return true                           // ↑
+        case 123: return model.adjust(by: -1)                           // ← (only on a slider row)
+        case 124: return model.adjust(by: 1)                            // →
         case 36, 76:                                                    // Return, Enter
             if flags.contains(.option) { model.runAlternate() }
             else if flags.contains(.command) { model.runSecondary() }

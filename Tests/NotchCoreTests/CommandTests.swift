@@ -1,0 +1,267 @@
+import Foundation
+import Testing
+@testable import NotchCore
+
+private final class Log: @unchecked Sendable {
+    private let lock = NSLock(); private var items: [String] = []
+    func add(_ s: String) { lock.withLock { items.append(s) } }
+    var all: [String] { lock.withLock { items } }
+}
+
+// MARK: Audio
+
+@MainActor
+private func audio(_ state: AudioState = sampleAudio, log: Log = Log()) -> AudioCommandsProvider {
+    AudioCommandsProvider(state: { state }, controls: AudioControls(
+        setVolume: { log.add("vol:\(Int(($0 * 100).rounded()))") },
+        setMuted: { log.add("muted:\($0)") },
+        selectOutput: { log.add("out:\($0)") },
+        selectInput: { log.add("in:\($0)") },
+        toggleHeadphone: { log.add("bt:\($0)") },
+        warmHeadphones: { log.add("warm") }))
+}
+
+private let sampleAudio = AudioState(
+    volume: 0.62, isMuted: false, canToggleMute: true, outputName: "MacBook Speakers",
+    outputs: [AudioDevice(id: 1, name: "MacBook Speakers", symbol: "laptopcomputer", isCurrent: true),
+              AudioDevice(id: 2, name: "AirPods Pro", symbol: "airpodspro", isCurrent: false)],
+    inputs: [AudioDevice(id: 9, name: "MacBook Microphone", symbol: "mic", isCurrent: true)],
+    headphones: [HeadphoneDevice(id: "aa", name: "AirPods Pro", symbol: "airpodspro", isConnected: true, battery: "L 80% · R 75% · Case 40%"),
+                 HeadphoneDevice(id: "bb", name: "WH-1000XM5", symbol: "headphones", isConnected: false)])
+
+@MainActor
+@Suite struct AudioCommandTests {
+    @Test func volumeShowsSliderAtCurrentLevel() {
+        let r = audio().results(for: "vol")[0]
+        #expect(r.slider?.value == 0.62)
+        #expect(r.subtitle == "MacBook Speakers")
+        #expect(r.primary.title == "Mute")          // no number typed: ↵ toggles mute
+    }
+
+    @Test func volumeWithNumberSetsIt() {
+        let log = Log()
+        let r = audio(log: log).results(for: "vol 40")[0]
+        #expect(r.slider?.value == 0.4)
+        #expect(r.primary.title == "Set")
+        r.primary.run()
+        #expect(log.all == ["vol:40"])
+        #expect(audio().results(for: "volume 250%")[0].slider?.value == 1)   // clamped
+    }
+
+    @Test func sliderChangeAndArrowKeys() {
+        let log = Log()
+        let vm = SearchViewModel(providers: [audio(log: log)])
+        vm.query = "vol"
+        #expect(vm.footerKeys.contains(.init("← →", "Adjust")))
+        #expect(vm.adjust(by: 1))
+        #expect(log.all == ["vol:67"])
+        #expect(vm.adjust(by: -1))
+        #expect(log.all == ["vol:67", "vol:57"])
+    }
+
+    @Test func arrowsAreLeftToTheFieldOnOtherRows() {
+        let vm = SearchViewModel(providers: [audio()])
+        vm.query = "mute"
+        #expect(!vm.adjust(by: 1))
+    }
+
+    @Test func volumeUnavailableExplainsWhy() {
+        var s = sampleAudio; s.volume = nil
+        let r = audio(s).results(for: "vol")[0]
+        #expect(r.slider == nil)
+        #expect(r.subtitle == "MacBook Speakers has no volume control")
+    }
+
+    @Test func muteToggles() {
+        let log = Log()
+        audio(log: log).results(for: "mute")[0].primary.run()
+        var muted = sampleAudio; muted.isMuted = true
+        let r = audio(muted, log: log).results(for: "mute")[0]
+        #expect(r.title == "Unmute output")
+        r.primary.run()
+        #expect(log.all == ["muted:true", "muted:false"])
+    }
+
+    @Test func outputListMarksCurrentAndSwitches() {
+        let log = Log()
+        let rows = audio(log: log).results(for: "out")
+        #expect(rows.map(\.title) == ["MacBook Speakers", "AirPods Pro"])
+        #expect(rows[0].subtitle == "Current output")
+        rows[1].primary.run()
+        #expect(log.all == ["out:2"])
+        #expect(audio().results(for: "out air").map(\.title) == ["AirPods Pro"])
+        #expect(audio().results(for: "in")[0].title == "MacBook Microphone")
+    }
+
+    @Test func bluetoothRowsShowBatteryAndVerb() {
+        let log = Log()
+        let rows = audio(log: log).results(for: "bt")
+        #expect(log.all == ["warm"])                       // asks for fresh data as you type
+        #expect(rows.map(\.title) == ["AirPods Pro", "WH-1000XM5"])
+        #expect(rows[0].primary.title == "Disconnect")
+        #expect(rows[1].primary.title == "Connect")
+        let pills = rows.compactMap { r -> String? in
+            for case .pill(let text, _) in r.accessories { return text }
+            return nil
+        }
+        #expect(pills == ["Disconnect", "Connect"])
+        var low: Int?
+        for case .battery(_, let text) in rows[0].accessories { low = Int(text.dropLast()) }
+        #expect(low == 40)                                 // the lowest of L, R and case
+        rows[1].primary.run()
+        #expect(log.all.last == "bt:bb")
+    }
+
+    @Test func otherQueriesAreIgnored() {
+        #expect(audio().results(for: "safari").isEmpty)
+        #expect(audio().results(for: "volcano").isEmpty)
+        #expect(audio().results(for: "inkscape").isEmpty)
+    }
+}
+
+// MARK: System
+
+private let procs = [
+    ProcessRef(pid: 100, startTime: 1, name: "node", cpuPercent: 35, memoryBytes: 400 * 1_048_576),
+    ProcessRef(pid: 200, startTime: 2, name: "Chrome", cpuPercent: 14, memoryBytes: 2 * 1_073_741_824),
+    ProcessRef(pid: 300, startTime: 3, name: "Safari", cpuPercent: 3, memoryBytes: 800 * 1_048_576),
+    ProcessRef(pid: 400, startTime: 4, name: "Slack", cpuPercent: 1, memoryBytes: 500 * 1_048_576),
+]
+private let ports = [
+    PortRef(port: 5173, pid: 100, startTime: 1, command: "node", isLocalOnly: true),
+    PortRef(port: 3000, pid: 100, startTime: 1, command: "node", isLocalOnly: false),
+]
+
+@MainActor
+private func system(log: Log = Log(), outcome: TerminateOutcome = .sent) -> SystemCommandsProvider {
+    SystemCommandsProvider(
+        state: { SystemState(cpu: 0.12, memoryUsed: 9 * 1_073_741_824, memoryTotal: 16 * 1_073_741_824, memoryPressure: 1,
+                             downBytesPerSecond: 1_200_000, upBytesPerSecond: 80_000,
+                             battery: BatteryState(percent: 62, isCharging: false, onAC: false, minutesRemaining: 250, health: 0.92)) },
+        processes: { procs }, ports: { ports },
+        controls: SystemControls(
+            warm: { log.add("warm:\($0)") },
+            terminate: { pid, _ in log.add("kill:\(pid)"); return outcome },
+            openURL: { log.add("open:\($0.absoluteString)") },
+            openActivityMonitor: { log.add("activity") }))
+}
+
+@MainActor
+@Suite struct SystemCommandTests {
+    @Test func overviewShowsReadoutsAndTopProcesses() {
+        let rows = system().results(for: "sys")
+        #expect(rows.map(\.id).prefix(4) == ["sys:cpu", "sys:memory", "sys:network", "sys:battery"])
+        #expect(rows[0].subtitle == "Top: node 35%")
+        #expect(rows[1].subtitle == "9.0 GB of 16.0 GB · Normal pressure")
+        #expect(rows[2].subtitle == "↓ 1.2 MB/s   ↑ 80 KB/s")
+        #expect(rows[3].subtitle == "4h 10m left · health 92%")
+        #expect(rows.suffix(3).map(\.title) == ["node", "Chrome", "Safari"])
+        #expect(rows.last?.section == "Top processes")
+    }
+
+    @Test func portsOpenInTheBrowser() {
+        let log = Log()
+        let rows = system(log: log).results(for: "ports")
+        #expect(rows.map(\.title) == [":3000", ":5173"])        // sorted by port
+        #expect(rows[0].subtitle == "node · pid 100 · all interfaces")
+        #expect(rows[0].icon == .symbol("globe"))
+        rows[1].primary.run()
+        #expect(log.all.last == "open:http://localhost:5173")
+        #expect(system().results(for: "ports 51").map(\.title) == [":5173"])
+    }
+
+    @Test func killNeedsTwoReturnsToQuit() {
+        let log = Log()
+        let vm = SearchViewModel(providers: [system(log: log)])
+        vm.confirmationDelay = 5
+        vm.query = "kill sla"
+        #expect(vm.results.map(\.title) == ["Slack"])
+        vm.runPrimary()
+        #expect(!log.all.contains("kill:400"))                // first ↵ only arms
+        #expect(vm.armedID == "sys:proc:400")
+        #expect(vm.footerKeys == [.init("↵", "Press ↵ again to quit Slack"), .init("esc", "Cancel")])
+        vm.runPrimary()
+        #expect(log.all.contains("kill:400"))
+        #expect(vm.confirmation == "Quit Slack")
+    }
+
+    @Test func armingExpiresAndResetsOnMove() async throws {
+        let log = Log()
+        let vm = SearchViewModel(providers: [system(log: log)])
+        vm.armDuration = 0.03
+        vm.query = "kill"
+        vm.runPrimary()
+        #expect(vm.armedID != nil)
+        try await Task.sleep(for: .milliseconds(120))
+        #expect(vm.armedID == nil)
+        vm.runPrimary(); vm.moveDown()                        // moving to another row disarms
+        #expect(vm.armedID == nil)
+        vm.runPrimary()
+        #expect(!log.all.contains { $0.hasPrefix("kill:") })
+    }
+
+    @Test func killReportsFailures() {
+        let vm = SearchViewModel(providers: [system(outcome: .notPermitted)])
+        vm.confirmationDelay = 5
+        vm.query = "kill node"
+        vm.runPrimary(); vm.runPrimary()
+        #expect(vm.confirmation == "Not permitted (another user's process)")
+    }
+
+    @Test func portQuitIsAlsoTwoStep() {
+        let log = Log()
+        let vm = SearchViewModel(providers: [system(log: log)])
+        vm.confirmationDelay = 5
+        vm.query = "ports"
+        vm.runSecondary()
+        #expect(!log.all.contains { $0.hasPrefix("kill:") })
+        vm.runSecondary()
+        #expect(log.all.contains("kill:100"))
+    }
+
+    @Test func killFilterAndEmpty() {
+        #expect(system().results(for: "kill zzz")[0].title == "No process matches “zzz”")
+        #expect(system().results(for: "kill 200")[0].title == "Chrome")      // by pid
+        #expect(system().results(for: "killer").isEmpty)
+        #expect(system().results(for: "system settings").isEmpty)  // that is the System Settings app
+    }
+
+    @Test func asksForBackgroundData() {
+        let log = Log()
+        _ = system(log: log).results(for: "ports")
+        _ = system(log: log).results(for: "kill")
+        #expect(log.all == ["warm:ports", "warm:processes"])
+    }
+}
+
+// MARK: Notes
+
+@MainActor
+@Suite struct NoteCommandTests {
+    private func notes(_ text: String, log: Log = Log()) -> NoteCommandsProvider {
+        NoteCommandsProvider(text: { text }, append: { log.add("append:\($0)") }, open: { log.add("open") })
+    }
+
+    @Test func noteShowsPreviewAndOpens() {
+        let log = Log()
+        let r = notes("first\n\nsecond line\n", log: log).results(for: "note")[0]
+        #expect(r.subtitle == "2 lines · last: second line")
+        r.primary.run()
+        #expect(log.all == ["open"])
+        #expect(notes("").results(for: "note")[0].subtitle == "Empty. Type note <text> to add a line")
+    }
+
+    @Test func noteWithTextAppendsKeepingCase() {
+        let log = Log()
+        let r = notes("", log: log).results(for: "note Call Priya  re: Q1")[0]
+        #expect(r.title == "Add to note")
+        #expect(r.subtitle == "Call Priya  re: Q1")
+        r.primary.run()
+        #expect(log.all == ["append:Call Priya  re: Q1"])
+    }
+
+    @Test func otherWordsIgnored() {
+        #expect(notes("").results(for: "notepad").isEmpty)
+        #expect(notes("").results(for: "notes").isEmpty)         // that is the Notes app
+    }
+}

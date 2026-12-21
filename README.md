@@ -39,6 +39,21 @@ On the first launch the notch pulses once and a small card appears: "Notch is ru
 
 Snippets: `~/Library/Application Support/Notch/snippets.json` maps a trigger to text (created with two examples on first run, re-read each time the panel opens). Typing an exact trigger, such as `kdw`, shows the snippet: ↵ copies it, ⌥↵ pastes it into the app you came from. `{date}` and `{time}` expand when you use it. Manage them from the launcher: `snip add kdw https://your-link` adds one (or copy something, type `snip add kdw` and press ↵ to use the clipboard, which is read only at that moment), `snip remove kdw` removes one, `snip` lists them all, and `snip edit` opens the JSON file (the way to write multi-line snippets). Triggers match exactly and win over apps, so keep them short and unlike app names, or prefix them (`;kdw`). The first ⌥↵ asks for Accessibility permission (to send ⌘V), once; without it the text is still copied, so you can paste yourself. Nothing watches your keystrokes.
 
+Commands (the Audio, System and Notes tabs, as typed commands; the tabs still exist in the notch for now):
+
+| Type | You get |
+|---|---|
+| `vol`, `vol 40` | A volume slider row. ← → adjust by 5, drag it, or ↵ to set the typed number (plain `vol`: ↵ mutes) |
+| `mute` | Mutes or unmutes the current output |
+| `out`, `in` (also `mic`) | Output or input devices; ↵ switches. A name after it filters, e.g. `out airpods` |
+| `bt` (also `headphones`, `airpods`) | Paired headphones with battery and a Connect or Disconnect button; ↵ toggles |
+| `sys` (also `cpu`) | CPU, memory, network and battery readouts, plus the top 3 processes |
+| `ports` | Listening TCP ports. ↵ opens `http://localhost:<port>`, ⌘↵ quits the process |
+| `kill <name>` | Matching processes. ↵ arms (row turns red, "Press ↵ again to quit"), a second ↵ within 3 s sends SIGTERM. Only if the PID still belongs to the process that was listed |
+| `note`, `note <text>` | `note` shows the scratch note and opens it in your text editor; `note <text>` appends a line |
+
+`notes` and `system` are left alone on purpose, so they still launch the Notes and System Settings apps.
+
 Quick answers show as a large card above the apps. ↵ copies the value, the chip flips to "✓ Copied" for about 0.6 s, then the panel closes. When nothing matches, the web search row (`webSearchURL` in settings) is offered instead. A footer shows the keys for the selected row.
 
 Reopening the launcher within 90 seconds (`rememberQuerySeconds`, 0 turns it off) brings back the last query, selected so typing replaces it. It is kept after dismissing the panel or copying a quick answer, and dropped after launching an app or a web search. It lives in memory only and is never written to disk.

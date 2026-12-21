@@ -10,7 +10,7 @@ final class NoteStore: ObservableObject {
         didSet { if text != oldValue { scheduleSave() } }
     }
 
-    private let fileURL: URL
+    let fileURL: URL
     private var saveWork: DispatchWorkItem?
     private var dirty = false
 
@@ -34,6 +34,14 @@ final class NoteStore: ObservableObject {
         let work = DispatchWorkItem { [weak self] in MainActor.assumeIsolated { self?.saveNow() } }
         saveWork = work
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5, execute: work)
+    }
+
+    /// Adds a line at the end (the `note <text>` command) and saves right away.
+    func append(_ line: String) {
+        var current = text
+        if !current.isEmpty, !current.hasSuffix("\n") { current += "\n" }
+        text = current + line + "\n"
+        saveNow()
     }
 
     func saveNow() {

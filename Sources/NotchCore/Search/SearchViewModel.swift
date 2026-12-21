@@ -11,6 +11,10 @@ public final class SearchViewModel: ObservableObject {
     @Published public private(set) var selection = 0
     /// Set while a quick answer shows "Copied …" before the panel closes.
     @Published public private(set) var confirmation: String?
+    /// The result whose risky action is armed ("press ↵ again").
+    @Published public private(set) var armedID: String?
+    public var armDuration: TimeInterval = 3
+    private var armWork: DispatchWorkItem?
 
     public let providers: [any SearchProvider]
     public let maxResults: Int
@@ -29,7 +33,10 @@ public final class SearchViewModel: ObservableObject {
         refresh()
     }
 
-    public func refresh() {
+    /// Recomputes the results. With `keepSelection` the highlighted row stays put (used when
+    /// live data changes under the panel, like a slider moving or headphones connecting).
+    public func refresh(keepSelection: Bool = false) {
+        let previousID = keepSelection ? selectedResult?.id : nil
         var seen = Set<String>()
         var merged: [SearchResult] = []
         for provider in providers {
@@ -42,7 +49,8 @@ public final class SearchViewModel: ObservableObject {
             merged.removeAll { $0.style == .fallback }
         }
         results = Array(merged.prefix(maxResults))
-        selection = 0
+        selection = previousID.flatMap { id in results.firstIndex { $0.id == id } } ?? 0
+        if let armedID, !results.contains(where: { $0.id == armedID }) { disarm() }
     }
 
     /// Clears the field for the next time the panel opens.
@@ -50,6 +58,7 @@ public final class SearchViewModel: ObservableObject {
         confirmationWork?.cancel()
         confirmationWork = nil
         confirmation = nil
+        disarm()
         queryShouldSurvive = true
         query = ""
         refresh()
@@ -73,8 +82,12 @@ public final class SearchViewModel: ObservableObject {
     public var footerKeys: [KeyHint] {
         if let confirmation { return [KeyHint("✓", confirmation)] }
         guard let result = selectedResult else { return [KeyHint("esc", "Close")] }
+        if armedID == result.id, let message = result.primary.armMessage ?? result.secondary?.armMessage {
+            return [KeyHint("↵", message), KeyHint("esc", "Cancel")]
+        }
         var keys: [KeyHint] = []
         if results.count > 1 { keys.append(KeyHint("↑↓", "Navigate")) }
+        if result.slider != nil { keys.append(KeyHint("← →", "Adjust")) }
         if !result.primary.title.isEmpty { keys.append(KeyHint("↵", result.primary.title)) }
         if let secondary = result.secondary { keys.append(KeyHint("⌘↵", secondary.title)) }
         if let alternate = result.alternate { keys.append(KeyHint("⌥↵", alternate.title)) }
@@ -88,16 +101,35 @@ public final class SearchViewModel: ObservableObject {
 
     public func moveDown() {
         guard !results.isEmpty else { return }
+        disarm()
         selection = (selection + 1) % results.count
     }
 
     public func moveUp() {
         guard !results.isEmpty else { return }
+        disarm()
         selection = (selection - 1 + results.count) % results.count
     }
 
     public func select(_ index: Int) {
+        if results.indices.contains(index), selection != index { disarm() }
         if results.indices.contains(index) { selection = index }
+    }
+
+    /// ← / → on a row with a slider. Returns false when the row has none (so the key is left
+    /// to the text field).
+    @discardableResult
+    public func adjust(by direction: Int) -> Bool {
+        guard let slider = selectedResult?.slider else { return false }
+        slider.change(min(max(slider.value + Double(direction) * slider.step, 0), 1))
+        refresh(keepSelection: true)
+        return true
+    }
+
+    private func disarm() {
+        armWork?.cancel()
+        armWork = nil
+        armedID = nil
     }
 
     public func runPrimary() { run(selectedResult?.primary) }
@@ -105,19 +137,37 @@ public final class SearchViewModel: ObservableObject {
     public func runAlternate() { run(selectedResult?.alternate) }
 
     private func run(_ action: SearchAction?) {
-        guard let action, confirmation == nil else { return }
+        guard let action, confirmation == nil, let result = selectedResult else { return }
+
+        // Risky actions: the first press arms, the second (same row, within a few seconds) acts.
+        if let message = action.armMessage, armedID != result.id {
+            _ = message
+            armedID = result.id
+            let work = DispatchWorkItem { [weak self] in self?.disarm() }
+            armWork = work
+            DispatchQueue.main.asyncAfter(deadline: .now() + armDuration, execute: work)
+            return
+        }
+        disarm()
         queryShouldSurvive = action.keepsQuery
-        if let message = action.confirmation {
+
+        if let perform = action.perform {
+            showConfirmation(perform())
+        } else if let message = action.confirmation {
             // Act now, show the confirmation, close shortly after.
             action.run()
-            confirmation = message
-            let work = DispatchWorkItem { [weak self] in self?.onDismiss?() }
-            confirmationWork = work
-            DispatchQueue.main.asyncAfter(deadline: .now() + confirmationDelay, execute: work)
+            showConfirmation(message)
         } else {
             // Close first, then act, so focus is back in the previous app.
             onDismiss?()
             action.run()
         }
+    }
+
+    private func showConfirmation(_ message: String) {
+        confirmation = message
+        let work = DispatchWorkItem { [weak self] in self?.onDismiss?() }
+        confirmationWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + confirmationDelay, execute: work)
     }
 }
