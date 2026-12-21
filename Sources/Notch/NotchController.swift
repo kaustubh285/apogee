@@ -4,8 +4,9 @@ import SwiftUI
 /// Owns the panel and decides when the notch opens and closes.
 ///
 /// Behavior:
-/// - Hover over the notch: opens after a short hover-intent delay.
-/// - Move the cursor away: closes, unless it was opened with the hotkey ("pinned").
+/// - Hover over the notch: the glance opens after a short hover-intent delay.
+/// - Click the notch or the glance: the full tabbed panel.
+/// - Move the cursor away: closes, unless it was opened from the menu ("pinned").
 /// - Opened from the menu bar item: pinned and focused for typing.
 /// - Escape or a click outside: closes.
 @MainActor
@@ -62,6 +63,16 @@ final class NotchController {
 
     // MARK: Open / close
 
+    /// The closed pill swells once and settles (first-run card).
+    func pulse() {
+        guard viewModel.isClosed else { return }
+        withAnimation(.spring(duration: 0.3, bounce: 0.35)) { viewModel.isPulsing = true }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.22) { [weak self] in
+            withAnimation(.spring(duration: 0.4, bounce: 0.2)) { self?.viewModel.isPulsing = false }
+        }
+    }
+
+    /// Menu bar "Open Notch": the full panel, pinned and focused for typing. (⌥Space belongs to the launcher.)
     func toggleFromHotKey() {
         if viewModel.isOpen {
             close()
@@ -75,10 +86,13 @@ final class NotchController {
         }
     }
 
-    private func open() {
+    private func open() { setState(.open) }
+    private func openGlance() { setState(.glance) }
+
+    private func setState(_ state: NotchViewModel.State) {
         cancelHoverWork()
-        guard !viewModel.isOpen else { return }
-        withAnimation(NotchViewModel.openAnimation) { viewModel.state = .open }
+        guard viewModel.state != state else { return }
+        withAnimation(NotchViewModel.openAnimation) { viewModel.state = state }
         panel.ignoresMouseEvents = false
     }
 
@@ -88,7 +102,7 @@ final class NotchController {
         // Pending focus requests expire with the session, so a later hover-open never grabs focus.
         viewModel.handledFocusRequest = viewModel.focusRequest
         pinned = false
-        guard viewModel.isOpen else { return }
+        guard !viewModel.isClosed else { return }
         withAnimation(NotchViewModel.closeAnimation) { viewModel.state = .closed }
         if panel.isKeyWindow { panel.resignKey() }
         updateMouseInteractivity(at: NSEvent.mouseLocation)
@@ -119,7 +133,7 @@ final class NotchController {
             MainActor.assumeIsolated {
                 guard let self else { return }
                 // A click on the closed notch opens it immediately (no hover delay).
-                if !self.viewModel.isOpen, self.closedHotRect.contains(NSEvent.mouseLocation) { self.open() }
+                if !self.viewModel.isOpen, self.currentHotRect.contains(NSEvent.mouseLocation) { self.open() }
             }
             return event
         }) { monitors.append(m) }
@@ -137,17 +151,24 @@ final class NotchController {
     private func mouseMoved(to point: CGPoint) {
         updateMouseInteractivity(at: point)
 
-        if viewModel.isOpen {
-            // Typing (panel is key) keeps it open like the hotkey does; Esc or a click outside closes.
+        switch viewModel.state {
+        case .open:
+            // Typing (panel is key) keeps it open like the menu item does; Esc or a click outside closes.
             if openHotRect.contains(point) || pinned || panel.isKeyWindow {
                 cancelHoverWork()
             } else {
                 schedule(after: closeDelay) { [weak self] in self?.close() }
             }
-        } else {
+        case .glance:
+            if glanceHotRect.contains(point) {
+                cancelHoverWork()
+            } else {
+                schedule(after: closeDelay) { [weak self] in self?.close() }
+            }
+        case .closed:
             if closedHotRect.contains(point) {
                 if hoverWork == nil {
-                    schedule(after: openDelay) { [weak self] in self?.open() }
+                    schedule(after: openDelay) { [weak self] in self?.openGlance() }
                 }
             } else {
                 cancelHoverWork()
@@ -156,14 +177,14 @@ final class NotchController {
     }
 
     private func clickedOutside(at point: CGPoint) {
-        guard viewModel.isOpen, !openHotRect.contains(point) else { return }
+        guard !viewModel.isClosed, !currentHotRect.contains(point) else { return }
         close()
     }
 
     /// The panel only takes clicks when the cursor is over the notch shape;
     /// everywhere else clicks fall through to the menu bar and apps beneath.
     private func updateMouseInteractivity(at point: CGPoint) {
-        let interactive = viewModel.isOpen ? openHotRect.contains(point) : closedHotRect.contains(point)
+        let interactive = currentHotRect.contains(point)
         if panel.ignoresMouseEvents == interactive {
             panel.ignoresMouseEvents = !interactive
         }
@@ -185,6 +206,18 @@ final class NotchController {
 
     private var closedHotRect: CGRect {
         geometry.topCenteredFrame(size: viewModel.closedSize).insetBy(dx: -hoverSlack, dy: -hoverSlack)
+    }
+
+    private var glanceHotRect: CGRect {
+        geometry.topCenteredFrame(size: viewModel.glanceSize).insetBy(dx: -hoverSlack, dy: -hoverSlack)
+    }
+
+    private var currentHotRect: CGRect {
+        switch viewModel.state {
+        case .closed: closedHotRect
+        case .glance: glanceHotRect
+        case .open: openHotRect
+        }
     }
 
     private var openHotRect: CGRect {

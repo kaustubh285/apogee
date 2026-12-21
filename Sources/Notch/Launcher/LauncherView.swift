@@ -10,14 +10,42 @@ final class LauncherPresentation: ObservableObject {
     @Published var focusTick = 0
 }
 
+/// Sizes from the design. The panel height is computed from the results with the same
+/// numbers the view lays out with, so the window and its content always agree.
 enum LauncherMetrics {
     static let width: CGFloat = 680
-    static let fieldHeight: CGFloat = 56
-    static let rowHeight: CGFloat = 44
+    static let fieldHeight: CGFloat = 64
+    static let rowHeight: CGFloat = 48
+    static let headerHeight: CGFloat = 30
+    static let cardHeight: CGFloat = 132
+    static let noMatchHeight: CGFloat = 76
+    static let footerHeight: CGFloat = 36
+    static let rowSpacing: CGFloat = 2
     static let corner: CGFloat = 16
 
-    static func height(rows: Int) -> CGFloat {
-        fieldHeight + (rows > 0 ? CGFloat(rows) * rowHeight + 8 : 0)
+    static func height(for results: [SearchResult], noMatches: Bool = false) -> CGFloat {
+        guard !results.isEmpty else { return fieldHeight + 1 }
+        var total = fieldHeight + 1 + footerHeight + 1
+
+        let cards = results.filter { $0.style == .card }
+        if !cards.isEmpty {
+            total += 10 + CGFloat(cards.count) * cardHeight + CGFloat(cards.count - 1) * 8
+        }
+
+        let rows = results.filter { $0.style != .card }
+        if !rows.isEmpty {
+            var items = rows.count
+            var previous: String?
+            for row in rows {
+                if row.section != previous, row.section != nil { items += 1 }
+                previous = row.section
+            }
+            let headers = items - rows.count
+            total += 16 + CGFloat(rows.count) * rowHeight + CGFloat(headers) * headerHeight
+                + CGFloat(max(0, items - 1)) * rowSpacing
+            if noMatches { total += noMatchHeight }
+        }
+        return total
     }
 }
 
@@ -30,45 +58,197 @@ struct LauncherView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 12) {
-                Image(systemName: "magnifyingglass")
-                    .font(.system(size: 20, weight: .regular))
-                    .foregroundStyle(.secondary)
-                TextField("Search apps, calculate, convert", text: $model.query)
-                    .textFieldStyle(.plain)
-                    .font(.system(size: 22))
-                    .focused($fieldFocused)
-                    .autocorrectionDisabled()
-            }
-            .padding(.horizontal, 18)
-            .frame(height: LauncherMetrics.fieldHeight)
+            field
+            Rectangle().fill(LauncherTheme.hairline).frame(height: 1)
 
             if !model.results.isEmpty {
-                Divider().opacity(0.5)
-                VStack(spacing: 0) {
-                    ForEach(Array(model.results.enumerated()), id: \.element.id) { index, result in
-                        ResultRow(result: result, selected: index == model.selection)
-                            .onHover { if $0 { model.select(index) } }
-                            .onTapGesture { model.select(index); model.runPrimary() }
+                let cards = model.results.filter { $0.style == .card }
+                if !cards.isEmpty {
+                    VStack(spacing: 8) {
+                        ForEach(cards) { result in
+                            QuickAnswerCard(result: result, confirmation: model.confirmation)
+                                .onTapGesture { model.runPrimary() }
+                        }
                     }
+                    .padding(.horizontal, 10)
+                    .padding(.top, 10)
                 }
-                .padding(.vertical, 4)
+                // Only when there are rows: an empty list's padding would push the footer out.
+                if model.results.contains(where: { $0.style != .card }) { resultList }
+                Spacer(minLength: 0)
+                footer
             }
-            Spacer(minLength: 0)
         }
-        .frame(width: LauncherMetrics.width, height: LauncherMetrics.height(rows: model.results.count), alignment: .top)
+        .frame(width: LauncherMetrics.width,
+               height: LauncherMetrics.height(for: model.results, noMatches: model.hasNoMatches),
+               alignment: .top)
         .background(VisualEffect())
         .clipShape(RoundedRectangle(cornerRadius: LauncherMetrics.corner, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: LauncherMetrics.corner, style: .continuous)
-                .strokeBorder(Color.primary.opacity(0.12), lineWidth: 1)
+                .strokeBorder(LauncherTheme.border, lineWidth: 1)
         )
+        .foregroundStyle(LauncherTheme.text)
         .opacity(presentation.isShown ? 1 : 0)
-        .scaleEffect(presentation.isShown || reduceMotion ? 1 : 0.97)
-        .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: presentation.isShown)
+        // Grows out of its top edge, like the notch unfolding. Reduce Motion: a 60 ms fade only.
+        .scaleEffect(x: presentation.isShown || reduceMotion ? 1 : 0.8,
+                     y: presentation.isShown || reduceMotion ? 1 : 0.7, anchor: .top)
+        .animation(.easeOut(duration: reduceMotion ? 0.06 : 0.14), value: presentation.isShown)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .onChange(of: presentation.focusTick) { _, _ in fieldFocused = true }
         .onAppear { fieldFocused = true }
+    }
+
+    // MARK: Pieces
+
+    private var field: some View {
+        HStack(spacing: 14) {
+            Image(systemName: "magnifyingglass")
+                .font(.system(size: 18, weight: .medium))
+                .foregroundStyle(LauncherTheme.text2)
+                .frame(width: 20, height: 20)
+            TextField("", text: $model.query,
+                      prompt: Text("Search apps, calculate, convert").foregroundStyle(LauncherTheme.text3))
+                .textFieldStyle(.plain)
+                .font(.system(size: 22))
+                .tint(LauncherTheme.accent)
+                .focused($fieldFocused)
+                .autocorrectionDisabled()
+            if !model.query.isEmpty {
+                KeyChip(text: "esc", subtle: true)
+            }
+        }
+        .padding(.horizontal, 20)
+        .frame(height: LauncherMetrics.fieldHeight)
+    }
+
+    private var resultList: some View {
+        let rows = Array(model.results.enumerated()).filter { $0.element.style != .card }
+        return VStack(spacing: LauncherMetrics.rowSpacing) {
+            if model.hasNoMatches {
+                NoMatchesNotice(query: model.query)
+            }
+            ForEach(Array(rows.enumerated()), id: \.element.element.id) { position, entry in
+                let (index, result) = entry
+                if let section = result.section, position == 0 || rows[position - 1].element.section != section {
+                    SectionHeader(title: section)
+                }
+                ResultRow(result: result, selected: index == model.selection)
+                    .onHover { if $0 { model.select(index) } }
+                    .onTapGesture { model.select(index); model.runPrimary() }
+            }
+        }
+        .padding(8)
+        .opacity(model.confirmation == nil ? 1 : 0.5)
+    }
+
+    private var footer: some View {
+        VStack(spacing: 0) {
+            Rectangle().fill(LauncherTheme.hairline).frame(height: 1)
+            HStack(spacing: 14) {
+                ForEach(Array(model.footerKeys.enumerated()), id: \.offset) { _, hint in
+                    HStack(spacing: 6) {
+                        KeyChip(text: hint.key)
+                        Text(hint.label)
+                    }
+                }
+                Spacer()
+            }
+            .font(.system(size: 11))
+            .foregroundStyle(LauncherTheme.text2)
+            .padding(.horizontal, 16)
+            .frame(height: LauncherMetrics.footerHeight)
+        }
+    }
+}
+
+// MARK: Quick answer card
+
+private struct QuickAnswerCard: View {
+    let result: SearchResult
+    let confirmation: String?
+
+    var body: some View {
+        let copied = confirmation != nil
+        HStack(alignment: .center, spacing: 16) {
+            VStack(alignment: .leading, spacing: 4) {
+                if let label = result.label {
+                    Text(label)
+                        .font(.system(size: 12, weight: .medium))
+                        .tracking(0.24)
+                        .foregroundStyle(LauncherTheme.text2)
+                }
+                Text(result.title)
+                    .font(.system(size: 48, weight: .light))
+                    .tracking(-0.96)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
+                    .frame(height: 54, alignment: .leading)
+                if let detail = result.subtitle {
+                    Text(detail)
+                        .font(.system(size: 13))
+                        .foregroundStyle(LauncherTheme.text2)
+                        .lineLimit(1)
+                }
+            }
+            Spacer(minLength: 8)
+            VStack(alignment: .trailing, spacing: 8) {
+                if !result.primary.title.isEmpty {
+                    Text(copied ? "✓ Copied" : "↵ \(result.primary.title)")
+                        .font(.system(size: 12, weight: .medium))
+                        .padding(.horizontal, 12)
+                        .frame(height: 28)
+                        .background(Capsule().fill(copied ? LauncherTheme.accent : LauncherTheme.chip))
+                        .foregroundStyle(copied ? LauncherTheme.onAccent : LauncherTheme.text)
+                }
+                if let foot = result.footnote {
+                    Text(foot)
+                        .font(.system(size: 11))
+                        .foregroundStyle(LauncherTheme.text3)
+                        .lineLimit(1)
+                }
+            }
+        }
+        .padding(.horizontal, 22)
+        .frame(height: LauncherMetrics.cardHeight)
+        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(LauncherTheme.card))
+        .contentShape(Rectangle())
+        .animation(.easeOut(duration: 0.1), value: copied)
+    }
+}
+
+// MARK: Rows
+
+private struct SectionHeader: View {
+    let title: String
+
+    var body: some View {
+        Text(title.uppercased())
+            .font(.system(size: 11, weight: .semibold))
+            .tracking(0.66)
+            .foregroundStyle(LauncherTheme.text3)
+            .padding(.horizontal, 12)
+            .padding(.top, 10)
+            .padding(.bottom, 4)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(height: LauncherMetrics.headerHeight, alignment: .bottomLeading)
+    }
+}
+
+private struct NoMatchesNotice: View {
+    let query: String
+
+    var body: some View {
+        VStack(spacing: 4) {
+            Text("No matches for “\(query.trimmingCharacters(in: .whitespaces))”")
+                .font(.system(size: 14, weight: .medium))
+                .lineLimit(1)
+            Text("Try fewer letters, or search the web")
+                .font(.system(size: 12))
+                .foregroundStyle(LauncherTheme.text2)
+        }
+        .frame(maxWidth: .infinity)
+        .frame(height: LauncherMetrics.noMatchHeight - LauncherMetrics.rowSpacing)
     }
 }
 
@@ -80,25 +260,45 @@ private struct ResultRow: View {
         HStack(spacing: 12) {
             ResultIcon(icon: result.icon)
                 .frame(width: 32, height: 32)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(result.title).font(.system(size: 15)).lineLimit(1)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(result.title)
+                    .font(.system(size: 14, weight: .medium))
+                    .frame(height: 20)
+                    .lineLimit(1)
                 if let subtitle = result.subtitle {
-                    Text(subtitle).font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(1)
+                    Text(subtitle)
+                        .font(.system(size: 12))
+                        .foregroundStyle(LauncherTheme.text2)
+                        .frame(height: 16)
+                        .lineLimit(1)
                 }
             }
             Spacer(minLength: 8)
-            if selected {
-                Text(result.primary.hint).font(.system(size: 12)).foregroundStyle(.secondary)
+            if selected, !result.primary.title.isEmpty {
+                KeyChip(text: "↵ \(result.primary.title)", wide: true)
             }
         }
         .padding(.horizontal, 12)
         .frame(height: LauncherMetrics.rowHeight)
-        .background(
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .fill(selected ? Color.primary.opacity(0.10) : .clear)
-                .padding(.horizontal, 6)
-        )
+        .background(RoundedRectangle(cornerRadius: 10, style: .continuous)
+            .fill(selected ? LauncherTheme.rowSelected : .clear))
         .contentShape(Rectangle())
+    }
+}
+
+/// A small keycap: "esc", "↵ Open", or a key in the footer.
+private struct KeyChip: View {
+    let text: String
+    var subtle = false
+    var wide = false
+
+    var body: some View {
+        Text(text)
+            .font(.system(size: 11, weight: .medium))
+            .foregroundStyle(subtle ? LauncherTheme.text2 : LauncherTheme.text)
+            .padding(.horizontal, wide ? 8 : (subtle ? 7 : 4))
+            .frame(minWidth: wide ? 0 : 18, minHeight: wide || subtle ? 20 : 18)
+            .background(RoundedRectangle(cornerRadius: wide || subtle ? 6 : 5, style: .continuous).fill(LauncherTheme.chip))
     }
 }
 
@@ -108,9 +308,12 @@ private struct ResultIcon: View {
     var body: some View {
         switch icon {
         case .symbol(let name):
-            Image(systemName: name)
-                .font(.system(size: 18))
-                .foregroundStyle(.secondary)
+            // Same tile the design uses for commands: a chip with a monochrome glyph.
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .fill(LauncherTheme.chip)
+                .overlay(Image(systemName: name)
+                    .font(.system(size: 15, weight: .medium))
+                    .foregroundStyle(LauncherTheme.text))
         case .file(let path):
             Image(nsImage: IconCache.icon(forFile: path))
                 .resizable()
@@ -134,7 +337,7 @@ enum IconCache {
 private struct VisualEffect: NSViewRepresentable {
     func makeNSView(context: Context) -> NSVisualEffectView {
         let view = NSVisualEffectView()
-        view.material = .hudWindow
+        view.material = .popover   // follows light and dark, unlike .hudWindow which is always dark
         view.blendingMode = .behindWindow
         view.state = .active
         return view

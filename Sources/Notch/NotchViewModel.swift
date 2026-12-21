@@ -20,9 +20,13 @@ enum NotchTab: String, CaseIterable, Identifiable {
 
 @MainActor
 final class NotchViewModel: ObservableObject {
-    enum State { case closed, open }
+    /// closed: the pill. glance: hover, one row of live readouts. open: the full tabbed panel
+    /// (clicking the notch; goes away once Audio, System and Notes are launcher commands).
+    enum State { case closed, glance, open }
 
     @Published var state: State = .closed
+    /// A one-off swell of the closed pill, used by the first-run card.
+    @Published var isPulsing = false
     @Published var selectedTab: NotchTab = .orbit
     /// Bumped when the hotkey opens the notch, so the capture field can grab focus.
     @Published var focusRequest = 0
@@ -38,7 +42,20 @@ final class NotchViewModel: ObservableObject {
     }
 
     var isOpen: Bool { state == .open }
-    var currentSize: CGSize { isOpen ? openSize : closedSize }
+    var isGlance: Bool { state == .glance }
+    var isClosed: Bool { state == .closed }
+
+    /// Wider than the notch so there is room beside the cutout, and tall enough for the
+    /// header and readouts to sit below it (content behind the cutout would be hidden).
+    var glanceSize: CGSize { CGSize(width: max(300, closedSize.width + 90), height: closedSize.height + 48) }
+
+    var currentSize: CGSize {
+        switch state {
+        case .closed: closedSize
+        case .glance: glanceSize
+        case .open: openSize
+        }
+    }
 
     /// Springs keep their velocity when retargeted, so hovering in and out mid-animation
     /// never jumps. A little bounce on open reads as "alive"; close settles with less.

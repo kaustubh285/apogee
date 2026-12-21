@@ -21,6 +21,9 @@ final class LauncherController {
     private(set) var previousApp: NSRunningApplication?
 
     var onWillOpen: (() -> Void)?
+    /// Seconds the last query is kept (from settings). 0 or nil turns the memory off.
+    var rememberFor: () -> TimeInterval = { 0 }
+    private var memory = QueryMemory()
 
     var isOpen: Bool { panel.isVisible }
 
@@ -34,7 +37,9 @@ final class LauncherController {
 
         // Grow and shrink with the results, keeping the top edge fixed.
         model.$results
-            .map { LauncherMetrics.height(rows: $0.count) }
+            .map { [model] results in
+                LauncherMetrics.height(for: results, noMatches: SearchViewModel.isNoMatch(query: model.query, results: results))
+            }
             .removeDuplicates()
             .sink { [weak self] height in self?.resize(toHeight: height) }
             .store(in: &cancellables)
@@ -47,9 +52,12 @@ final class LauncherController {
         onWillOpen?()
         previousApp = NSWorkspace.shared.frontmostApplication
         model.reset()
+        // Bring back the last query if it was left recently, selected so typing replaces it.
+        let recalled = memory.recall(within: rememberFor())
+        if let recalled { model.query = recalled }
 
         let screen = screenUnderCursor()
-        let height = LauncherMetrics.height(rows: model.results.count)
+        let height = LauncherMetrics.height(for: model.results, noMatches: model.hasNoMatches)
         let width = LauncherMetrics.width
         let top = screen.frame.maxY - screen.frame.height * 0.2
         panel.setFrame(NSRect(x: screen.frame.midX - width / 2, y: top - height, width: width, height: height), display: false)
@@ -59,14 +67,27 @@ final class LauncherController {
         presentation.focusTick += 1
         DispatchQueue.main.async { [presentation] in presentation.isShown = true }
         installMonitors()
+        if recalled != nil { selectFieldText() }
     }
 
     func close() {
         guard isOpen else { return }
         removeMonitors()
+        // Keep the query unless an action that finished the task (an app launch) ran.
+        if model.queryShouldSurvive { memory.remember(model.query) } else { memory.forget() }
         presentation.isShown = false
         panel.orderOut(nil)
         model.reset()
+    }
+
+    /// SwiftUI hands the field focus a moment after the panel appears; select once it has.
+    private func selectFieldText() {
+        for delay in [0.03, 0.12] {
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+                guard let self, self.isOpen, let text = self.panel.firstResponder as? NSText else { return }
+                text.selectAll(nil)
+            }
+        }
     }
 
     // MARK: Layout

@@ -38,6 +38,9 @@ final class SystemMonitor: ObservableObject {
         baseTimer = makeTimer(interval: 2) { $0.sampleBase() }
     }
 
+    /// One cheap read for the hover glance, which has no detail tier running.
+    func refreshBattery() { battery = BatteryReader.read() }
+
     /// Called when the System tab appears or disappears.
     func setDetailActive(_ active: Bool) {
         guard active != detailActive else { return }

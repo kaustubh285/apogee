@@ -8,18 +8,23 @@ struct NotchView: View {
     let notes: NoteStore
     let audio: AudioController
 
-    private var topRadius: CGFloat { viewModel.isOpen ? 14 : 6 }
-    private var bottomRadius: CGFloat { viewModel.isOpen ? 28 : 10 }
+    private var topRadius: CGFloat {
+        switch viewModel.state { case .closed: 6; case .glance: 10; case .open: 14 }
+    }
+    private var bottomRadius: CGFloat {
+        switch viewModel.state { case .closed: 10; case .glance: 22; case .open: 28 }
+    }
 
     /// Width of each "wing" the closed notch grows while the mic or camera is live. Pixels
     /// behind the physical cutout don't exist, so the indicator dots need visible room beside it.
     static let sensorWing: CGFloat = 22
 
-    private var showsSensorDots: Bool { !viewModel.isOpen && sensors.isActive }
+    private var showsSensorDots: Bool { viewModel.isClosed && sensors.isActive }
 
     private var size: CGSize {
         var size = viewModel.currentSize
         if showsSensorDots { size.width += Self.sensorWing * 2 }
+        if viewModel.isPulsing { size.width += 18; size.height += 3 }
         return size
     }
 
@@ -46,6 +51,21 @@ struct NotchView: View {
                         // Open only: the closed notch stays pure black and uses dots instead.
                         .opacity(viewModel.isOpen && palette != nil ? 1 : 0)
 
+                    // Glance wash: the signal color fading out from the top, as in the design.
+                    Rectangle()
+                        .fill(palette?.accent ?? .black)
+                        .mask(LinearGradient(stops: [.init(color: .white.opacity(0.18), location: 0), .init(color: .clear, location: 0.7)],
+                                             startPoint: .top, endPoint: .bottom))
+                        .opacity(viewModel.isGlance && palette != nil ? 1 : 0)
+
+                    if viewModel.isGlance {
+                        GlanceView(systemMonitor: systemMonitor, sensors: sensors)
+                            .padding(.top, viewModel.closedSize.height + 2)
+                            .padding(.horizontal, topRadius + 8)
+                            .frame(width: viewModel.glanceSize.width + topRadius * 2, height: viewModel.glanceSize.height, alignment: .top)
+                            .transition(.contentReveal)
+                    }
+
                     if viewModel.isOpen {
                         OpenContentView(viewModel: viewModel, systemMonitor: systemMonitor, sensors: sensors, notes: notes, audio: audio)
                             .padding(.top, viewModel.closedSize.height + 2)
@@ -71,7 +91,7 @@ struct NotchView: View {
             }
             // The ears sit outside the notch body, so widen by them.
             .frame(width: size.width + topRadius * 2, height: size.height)
-            .shadow(color: .black.opacity(viewModel.isOpen ? 0.45 : 0), radius: 14, y: 6)
+            .shadow(color: .black.opacity(viewModel.isClosed ? 0 : 0.45), radius: 14, y: 6)
             Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -126,6 +146,54 @@ private struct RevealModifier: ViewModifier {
             .blur(radius: (1 - progress) * 8)
             .scaleEffect(0.94 + 0.06 * progress, anchor: .top)
             .offset(y: (1 - progress) * -6)
+    }
+}
+
+/// The hover glance: one header line and one row of live readouts, from the design.
+private struct GlanceView: View {
+    @ObservedObject var systemMonitor: SystemMonitor
+    @ObservedObject var sensors: SensorMonitor
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                if let summary = sensors.summary {
+                    summary.font(.system(size: 12, weight: .semibold)).lineLimit(1).truncationMode(.middle)
+                } else {
+                    Text(Date.now, format: .dateTime.weekday(.abbreviated).month(.abbreviated).day())
+                        .font(.system(size: 12, weight: .semibold))
+                }
+                Spacer(minLength: 8)
+                if let battery = systemMonitor.battery {
+                    Text("\(battery.isCharging ? "⚡ " : "")\(battery.percent)%")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.68))
+                }
+            }
+            HStack(spacing: 16) {
+                Text("CPU \(Int((systemMonitor.cpu * 100).rounded()))%")
+                Text("Mem \(Self.gigabytes(systemMonitor.memory?.used))")
+                Text("Net \(Self.rate(systemMonitor.network.downBytesPerSec))")
+                Spacer(minLength: 0)
+            }
+            .font(.system(size: 11).monospacedDigit())
+            .foregroundStyle(.white.opacity(0.72))
+        }
+        .foregroundStyle(.white)
+        .onAppear { systemMonitor.refreshBattery() }
+    }
+
+    private static func gigabytes(_ bytes: UInt64?) -> String {
+        guard let bytes else { return "–" }
+        return String(format: "%.1f GB", Double(bytes) / 1_073_741_824)
+    }
+
+    private static func rate(_ bytesPerSecond: Double) -> String {
+        switch bytesPerSecond {
+        case ..<1_000: return "0 KB/s"
+        case ..<1_000_000: return String(format: "%.0f KB/s", bytesPerSecond / 1_000)
+        default: return String(format: "%.1f MB/s", bytesPerSecond / 1_000_000)
+        }
     }
 }
 

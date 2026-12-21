@@ -13,6 +13,9 @@ final class Services {
     let appIndex = AppIndex()
     let launchCounts = LaunchCounts(fileURL: Services.supportFolder.appendingPathComponent("launch-counts.json"))
 
+    let settings = SettingsStore(fileURL: Services.supportFolder.appendingPathComponent("settings.json"))
+    let rateStore = RateStore(fileURL: Services.supportFolder.appendingPathComponent("rates.json"))
+
     static var supportFolder: URL {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("Notch", isDirectory: true)

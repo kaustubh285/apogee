@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import NotchCore
 
 @MainActor
@@ -6,8 +7,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let services = Services()
     private var notch: NotchController?
     private var launcher: LauncherController?
+    private var welcome: WelcomeController?
     private var hotKey: HotKey?
     private var statusItem: NSStatusItem?
+    private var sensorObserver: AnyCancellable?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let notch = NotchController(services: services)
@@ -26,10 +29,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: app.path)])
             }
         )
-        // Providers in resolution order. More land in later phases.
-        let launcher = LauncherController(providers: [apps])
-        // Rebuild the app list in the background each time the panel opens.
-        launcher.onWillOpen = { [appIndex = services.appIndex] in appIndex.refresh() }
+        let copy: @MainActor @Sendable (String) -> Void = { text in
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(text, forType: .string)
+        }
+        let settings = services.settings
+        let rateStore = services.rateStore
+        let math = MathProvider(copy: copy)
+        let currency = CurrencyProvider(rates: { rateStore.table }, settings: { settings.current }, copy: copy)
+        let time = TimeProvider(settings: { settings.current }, copy: copy)
+
+        let web = WebFallbackProvider(settings: { settings.current }, open: { url in NSWorkspace.shared.open(url) })
+
+        // Providers in resolution order (snippets and commands will go first, web fallback last).
+        let launcher = LauncherController(providers: [math, currency, time, apps, web])
+        // On each open: rebuild the app list, pick up settings edits, and refresh rates if they are over a day old.
+        launcher.rememberFor = { settings.current.rememberQuerySeconds }
+        launcher.onWillOpen = { [appIndex = services.appIndex] in
+            appIndex.refresh()
+            settings.reload()
+            Task.detached { await rateStore.refreshIfNeeded() }
+        }
         self.launcher = launcher
 
         // Option + Space toggles the launcher.
@@ -38,21 +58,39 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         installStatusItem()
+
+        // First run: the notch pulses once, then the card explains the three things to know.
+        let welcome = WelcomeController()
+        welcome.onPulse = { [weak notch] in notch?.pulse() }
+        self.welcome = welcome
+        welcome.showIfFirstRun()
     }
 
     /// A tiny menu bar item so the app can be quit without Activity Monitor.
     private func installStatusItem() {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        item.button?.image = NSImage(systemSymbolName: "capsule.portrait.fill", accessibilityDescription: "Notch")
+        item.button?.image = MenuBarIcon.image(mic: false, camera: false)
         let menu = NSMenu()
         menu.addItem(withTitle: "Open Launcher  (⌥Space)", action: #selector(openLauncher), keyEquivalent: "").target = self
         menu.addItem(withTitle: "Open Notch", action: #selector(openNotch), keyEquivalent: "").target = self
+        menu.addItem(withTitle: "Show Welcome", action: #selector(showWelcome), keyEquivalent: "").target = self
         menu.addItem(.separator())
         menu.addItem(withTitle: "Quit Notch", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         item.menu = menu
         statusItem = item
+
+        // Idle, mic live, camera live: the icon mirrors the notch's dots.
+        let sensors = services.sensorMonitor
+        sensorObserver = sensors.objectWillChange.sink { [weak self] _ in
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    self?.statusItem?.button?.image = MenuBarIcon.image(mic: sensors.micActive, camera: sensors.cameraActive)
+                }
+            }
+        }
     }
 
     @objc private func openLauncher() { launcher?.toggle() }
+    @objc private func showWelcome() { launcher?.close(); welcome?.show() }
     @objc private func openNotch() { notch?.toggleFromHotKey() }
 }

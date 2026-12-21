@@ -1,8 +1,8 @@
 # Notch
 
-A personal smart notch for macOS: an always-there surface at the top of the screen. Tabs: **Orbit** (capture on top with a paste-from-clipboard button, today's quests below), **Notes**, **Audio** and **System**. evolve integration is parked for now.
+A personal launcher and smart notch for macOS. **⌥Space** opens a Spotlight-style launcher (apps, math, currency and time zones today; snippets planned). The notch at the top of the screen is an always-there surface with tabs: **Orbit** (capture on top with a paste-from-clipboard button, today's quests below), **Notes**, **Audio** and **System**. evolve integration is parked for now.
 
-Status: everything works except the Orbit tab, which is a placeholder until Orbit's endpoints are exposed.
+Status: the launcher does app search and quick answers. In the notch, everything works except the Orbit tab, which is a placeholder until Orbit's endpoints are exposed.
 
 ## Run
 
@@ -11,6 +11,7 @@ Requires macOS 14+ and Swift 6 (Command Line Tools is enough, no Xcode needed).
 ```sh
 scripts/run.sh          # debug build, bundle into build/Notch.app, relaunch
 scripts/bundle.sh       # release build into build/Notch.app
+scripts/test.sh         # unit tests (Swift Testing; works with Command Line Tools only)
 ```
 
 Quit from the capsule icon in the menu bar.
@@ -19,8 +20,8 @@ Quit from the capsule icon in the menu bar.
 
 | Action | Result |
 |---|---|
-| Hover the notch | Opens after ~120 ms |
-| Click the notch | Opens immediately |
+| Hover the notch | The glance opens after ~120 ms: a header (mic and camera users, or the date, plus battery) and one row of CPU, memory and network |
+| Click the notch or the glance | The full tabbed panel (Orbit, Notes, Audio, System) opens immediately. It goes away once those become launcher commands |
 | Move the cursor away | Closes, unless opened by hotkey or you've clicked into a text field |
 | ⌥Space | Toggles the launcher (see below) |
 | Menu bar item, Open Notch | Opens the notch pinned, with the caret in the current tab's text input |
@@ -28,9 +29,32 @@ Quit from the capsule icon in the menu bar.
 
 On a Mac without a notch (or on an external display), it draws a notch-sized pill at the top center.
 
+## First run
+
+On the first launch the notch pulses once and a small card appears: "Notch is running", with ⌥Space, Hover and Type. ↵, Esc or a click dismisses it. It shows once (a `welcomeShown` flag in the app's UserDefaults); the menu bar item **Show Welcome** reopens it. To see it again from scratch: `defaults delete dev.kd.notch welcomeShown`.
+
 ## Launcher
 
 ⌥Space opens a centered search panel on the screen the cursor is on. For now it launches apps: type a few letters, ↵ opens, ⌘↵ reveals in Finder, ↑↓ move, Esc (or a click elsewhere, or ⌥Space again) closes. The app list is rebuilt in the background each time the panel opens. Matching is prefix, then word starts (`vsc`), then subsequence, ranked by launch count. The empty query shows the 8 most-launched apps. Launch counts (not queries) are kept in `~/Library/Application Support/Notch/launch-counts.json`.
+
+Quick answers show as a large card above the apps. ↵ copies the value, the chip flips to "✓ Copied" for about 0.6 s, then the panel closes. When nothing matches, the web search row (`webSearchURL` in settings) is offered instead. A footer shows the keys for the selected row.
+
+Reopening the launcher within 90 seconds (`rememberQuerySeconds`, 0 turns it off) brings back the last query, selected so typing replaces it. It is kept after dismissing the panel or copying a quick answer, and dropped after launching an app or a web search. It lives in memory only and is never written to disk.
+
+| Type | You get |
+|---|---|
+| `12*(3+4)`, `20% of 150`, `100 + 10%`, `2^10`, `sqrt(144)`, `1,000 * 2` | The result. Hand-written parser, no `NSExpression` |
+| `100 usd to gbp`, `50 eur in inr`, `$20 to eur`, `100 usd` (to your home currency) | The converted amount, the rate and the rate date |
+| `time tokyo`, `time in new york`, `time tokyo, sf`, `time` | Local time, day offset, gap from your home city |
+
+Currency rates come from [ExchangeRate-API](https://www.exchangerate-api.com)'s free open endpoint (no key, one request per day at most, 3 second timeout, only when the panel opens). They are cached in `rates.json`, so conversions work offline and show the rate date.
+
+`~/Library/Application Support/Notch/settings.json` is created on first run and re-read each time the panel opens:
+
+```json
+{ "homeCurrency": "GBP", "homeTimeZone": "Europe/London", "cityAliases": { "work": "Asia/Singapore" },
+  "webSearchURL": "https://www.google.com/search?q=%s", "rememberQuerySeconds": 90 }
+```
 
 Search code lives in `Sources/NotchCore` and is unit tested with `scripts/test.sh`.
 
@@ -78,6 +102,9 @@ Colors are picked in OKLCH so mic and camera have the same perceived lightness, 
 
 | File | Role |
 |---|---|
+| `Launcher/` | `LauncherPanel` (centered, non-activating), `LauncherView` (SwiftUI) and `LauncherController` (keys, screen choice, dismissal) |
+| `Sources/NotchCore/` | UI-free library: search providers, `SearchViewModel`, app index, fuzzy match, launch counts. Unit tested |
+| `Services/` | `Services`, the shared monitors and stores used by both the launcher and the notch |
 | `NotchGeometry.swift` | Measures the physical notch (`safeAreaInsets.top`, gap between `auxiliaryTopLeftArea`/`auxiliaryTopRightArea`) |
 | `NotchPanel.swift` | Borderless, non-activating `NSPanel` above the menu bar, on all Spaces and over full-screen apps |
 | `NotchController.swift` | Hover/click/hotkey/Esc logic; toggles click-through so the menu bar stays usable |
