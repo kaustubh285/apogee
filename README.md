@@ -22,10 +22,17 @@ Quit from the capsule icon in the menu bar.
 | Hover the notch | Opens after ~120 ms |
 | Click the notch | Opens immediately |
 | Move the cursor away | Closes, unless opened by hotkey or you've clicked into a text field |
-| ⌃⌥Space | Toggles, and puts the caret in the current tab's text input (Orbit capture field or Notes) |
+| ⌥Space | Toggles the launcher (see below) |
+| Menu bar item, Open Notch | Opens the notch pinned, with the caret in the current tab's text input |
 | Esc or click outside | Closes |
 
 On a Mac without a notch (or on an external display), it draws a notch-sized pill at the top center.
+
+## Launcher
+
+⌥Space opens a centered search panel on the screen the cursor is on. For now it launches apps: type a few letters, ↵ opens, ⌘↵ reveals in Finder, ↑↓ move, Esc (or a click elsewhere, or ⌥Space again) closes. The app list is rebuilt in the background each time the panel opens. Matching is prefix, then word starts (`vsc`), then subsequence, ranked by launch count. The empty query shows the 8 most-launched apps. Launch counts (not queries) are kept in `~/Library/Application Support/Notch/launch-counts.json`.
+
+Search code lives in `Sources/NotchCore` and is unit tested with `scripts/test.sh`.
 
 ## Orbit tab
 

@@ -1,0 +1,128 @@
+import AppKit
+import Combine
+import NotchCore
+import SwiftUI
+
+/// Owns the launcher panel: where it appears, which keys it handles, and when it closes.
+///
+/// Keys: ↑↓ move, ↵ runs, ⌘↵ runs the secondary action, Esc closes.
+/// Dismiss: Esc, the hotkey again, a click outside, or the panel losing focus.
+/// Monitors only exist while the panel is open, so there is no idle cost.
+@MainActor
+final class LauncherController {
+    private let model: SearchViewModel
+    private let presentation = LauncherPresentation()
+    private let panel = LauncherPanel()
+    private var eventMonitors: [Any] = []
+    private var observers: [NSObjectProtocol] = []
+    private var cancellables: Set<AnyCancellable> = []
+
+    /// The app that had focus when the panel opened, so it can be returned to if needed.
+    private(set) var previousApp: NSRunningApplication?
+
+    var onWillOpen: (() -> Void)?
+
+    var isOpen: Bool { panel.isVisible }
+
+    init(providers: [any SearchProvider]) {
+        model = SearchViewModel(providers: providers)
+        model.onDismiss = { [weak self] in self?.close() }
+
+        let host = NSHostingView(rootView: LauncherView(model: model, presentation: presentation))
+        host.sizingOptions = []
+        panel.contentView = host
+
+        // Grow and shrink with the results, keeping the top edge fixed.
+        model.$results
+            .map { LauncherMetrics.height(rows: $0.count) }
+            .removeDuplicates()
+            .sink { [weak self] height in self?.resize(toHeight: height) }
+            .store(in: &cancellables)
+    }
+
+    func toggle() { isOpen ? close() : open() }
+
+    func open() {
+        guard !isOpen else { return }
+        onWillOpen?()
+        previousApp = NSWorkspace.shared.frontmostApplication
+        model.reset()
+
+        let screen = screenUnderCursor()
+        let height = LauncherMetrics.height(rows: model.results.count)
+        let width = LauncherMetrics.width
+        let top = screen.frame.maxY - screen.frame.height * 0.2
+        panel.setFrame(NSRect(x: screen.frame.midX - width / 2, y: top - height, width: width, height: height), display: false)
+
+        presentation.isShown = false
+        panel.makeKeyAndOrderFront(nil)
+        presentation.focusTick += 1
+        DispatchQueue.main.async { [presentation] in presentation.isShown = true }
+        installMonitors()
+    }
+
+    func close() {
+        guard isOpen else { return }
+        removeMonitors()
+        presentation.isShown = false
+        panel.orderOut(nil)
+        model.reset()
+    }
+
+    // MARK: Layout
+
+    private func screenUnderCursor() -> NSScreen {
+        let point = NSEvent.mouseLocation
+        return NSScreen.screens.first { NSMouseInRect(point, $0.frame, false) } ?? NSScreen.main ?? NSScreen.screens[0]
+    }
+
+    private func resize(toHeight height: CGFloat) {
+        guard panel.isVisible else { return }
+        var frame = panel.frame
+        frame.origin.y += frame.height - height
+        frame.size.height = height
+        panel.setFrame(frame, display: true)
+        panel.invalidateShadow()
+    }
+
+    // MARK: Events
+
+    private func installMonitors() {
+        if let m = NSEvent.addLocalMonitorForEvents(matching: .keyDown, handler: { [weak self] event in
+            guard let self, event.window === self.panel else { return event }
+            return MainActor.assumeIsolated { self.handleKey(event) ? nil : event }
+        }) { eventMonitors.append(m) }
+
+        // Clicks in other apps. Clicks inside our own panel never reach a global monitor.
+        if let m = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown], handler: { [weak self] _ in
+            MainActor.assumeIsolated { self?.close() }
+        }) { eventMonitors.append(m) }
+
+        observers.append(NotificationCenter.default.addObserver(
+            forName: NSWindow.didResignKeyNotification, object: panel, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.close() }
+        })
+    }
+
+    private func removeMonitors() {
+        eventMonitors.forEach(NSEvent.removeMonitor)
+        observers.forEach(NotificationCenter.default.removeObserver)
+        eventMonitors.removeAll()
+        observers.removeAll()
+    }
+
+    /// Returns true when the key was handled and should not reach the text field.
+    private func handleKey(_ event: NSEvent) -> Bool {
+        let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+        switch event.keyCode {
+        case 53: close(); return true                                   // Esc
+        case 125: model.moveDown(); return true                         // ↓
+        case 126: model.moveUp(); return true                           // ↑
+        case 36, 76:                                                    // Return, Enter
+            if flags.contains(.command) { model.runSecondary() } else { model.runPrimary() }
+            return true
+        default: return false
+        }
+    }
+}

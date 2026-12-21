@@ -30,32 +30,8 @@ final class NotchPanel: NSPanel {
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
 
-    /// The app has no menu bar, so the Edit-menu shortcuts (⌘A/C/V/X/Z) would never reach
-    /// text fields. Route them to the focused text view directly.
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
-        let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
-        guard flags.contains(.command), !flags.contains(.control), !flags.contains(.option),
-              let key = event.charactersIgnoringModifiers?.lowercased(),
-              let responder = firstResponder else {
-            return super.performKeyEquivalent(with: event)
-        }
-        let shift = flags.contains(.shift)
-
-        if key == "z" {
-            guard let undo = responder.undoManager else { return super.performKeyEquivalent(with: event) }
-            if shift { if undo.canRedo { undo.redo() } } else if undo.canUndo { undo.undo() }
-            return true
-        }
-
-        let action: Selector? = switch (key, shift) {
-        case ("a", false): #selector(NSText.selectAll(_:))
-        case ("c", false): #selector(NSText.copy(_:))
-        case ("v", false): #selector(NSText.paste(_:))
-        case ("x", false): #selector(NSText.cut(_:))
-        default: nil
-        }
-        if let action, NSApp.sendAction(action, to: responder, from: self) { return true }
-        return super.performKeyEquivalent(with: event)
+        TextShortcuts.handle(event, in: self) || super.performKeyEquivalent(with: event)
     }
 
     // macOS normally pushes windows below the menu bar; keep ours exactly where we put it.

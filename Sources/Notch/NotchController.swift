@@ -6,16 +6,17 @@ import SwiftUI
 /// Behavior:
 /// - Hover over the notch: opens after a short hover-intent delay.
 /// - Move the cursor away: closes, unless it was opened with the hotkey ("pinned").
-/// - Hotkey (⌃⌥Space): toggles, and when opening focuses the panel for typing.
+/// - Opened from the menu bar item: pinned and focused for typing.
 /// - Escape or a click outside: closes.
 @MainActor
 final class NotchController {
     private var geometry: NotchGeometry
     private let viewModel: NotchViewModel
-    private let systemMonitor = SystemMonitor()
-    private let sensorMonitor = SensorMonitor()
-    private let noteStore = NoteStore()
-    private let audioController = AudioController()
+    private let services: Services
+    private var systemMonitor: SystemMonitor { services.systemMonitor }
+    private var sensorMonitor: SensorMonitor { services.sensorMonitor }
+    private var noteStore: NoteStore { services.noteStore }
+    private var audioController: AudioController { services.audioController }
     private let panel: NotchPanel
 
     private var monitors: [Any] = []
@@ -32,7 +33,8 @@ final class NotchController {
         CGSize(width: viewModel.openSize.width + 80, height: viewModel.openSize.height + 60)
     }
 
-    init() {
+    init(services: Services) {
+        self.services = services
         let screen = NotchGeometry.preferredScreen()!
         geometry = NotchGeometry(screen: screen)
         viewModel = NotchViewModel(closedSize: geometry.notchSize)
@@ -123,7 +125,8 @@ final class NotchController {
         }) { monitors.append(m) }
 
         if let m = NSEvent.addLocalMonitorForEvents(matching: .keyDown, handler: { [weak self] event in
-            if event.keyCode == 53 { // Escape
+            // Only when the notch itself is key, so Esc in the launcher is left to the launcher.
+            if event.keyCode == 53, event.window === self?.panel { // Escape
                 MainActor.assumeIsolated { self?.close() }
                 return nil
             }
