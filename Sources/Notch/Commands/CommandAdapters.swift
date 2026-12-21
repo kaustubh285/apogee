@@ -49,27 +49,6 @@ enum CommandAdapters {
             }
         )
     }
-
-    // MARK: Notes
-
-    static func noteProvider(_ store: NoteStore) -> NoteCommandsProvider {
-        NoteCommandsProvider(
-            text: { MainActor.assumeIsolated { store.text } },
-            append: { store.append($0) },
-            open: {
-                store.saveNow()
-                if !FileManager.default.fileExists(atPath: store.fileURL.path) {
-                    try? "".write(to: store.fileURL, atomically: true, encoding: .utf8)
-                }
-                // The default plain-text editor, not whatever claims .md.
-                if let editor = NSWorkspace.shared.urlForApplication(toOpen: .plainText) {
-                    NSWorkspace.shared.open([store.fileURL], withApplicationAt: editor, configuration: NSWorkspace.OpenConfiguration())
-                } else {
-                    NSWorkspace.shared.open(store.fileURL)
-                }
-            }
-        )
-    }
 }
 
 /// Process and port lists for `kill`, `ports` and `sys`. They come from `ps` and `lsof`, so they are

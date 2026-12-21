@@ -21,6 +21,7 @@ final class LauncherController {
     private(set) var previousApp: NSRunningApplication?
 
     var onWillOpen: (() -> Void)?
+    var onDidClose: (() -> Void)?
     /// Seconds the last query is kept (from settings). 0 or nil turns the memory off.
     var rememberFor: () -> TimeInterval = { 0 }
     private var memory = QueryMemory()
@@ -84,6 +85,7 @@ final class LauncherController {
         presentation.isShown = false
         panel.orderOut(nil)
         model.reset()
+        onDidClose?()
     }
 
     /// SwiftUI hands the field focus a moment after the panel appears; select once it has.

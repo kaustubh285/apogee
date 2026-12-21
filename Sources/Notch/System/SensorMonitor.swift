@@ -249,18 +249,14 @@ import SwiftUI
 /// The tones are picked in OKLCH so both have the same perceived lightness, with chroma kept
 /// low for a black surface (the raw system orange/green are too loud on black).
 struct SensorPalette: Equatable {
-    /// Text and outline. OKLCH L 0.80, C 0.135.
+    /// Dots and the glance wash. OKLCH L 0.80, C 0.135.
     let accent: Color
-    /// Background hue of the notch. OKLCH L 0.42, C 0.09.
-    let hue: Color
 
     static let mic = SensorPalette(
-        accent: Color(red: 0.967, green: 0.675, blue: 0.331), // #F7AC54, oklch(0.80 0.135 68)
-        hue: Color(red: 0.446, green: 0.242, blue: 0.080)      // #723E14, oklch(0.42 0.09 55)
+        accent: Color(red: 0.967, green: 0.675, blue: 0.331) // #F7AC54, oklch(0.80 0.135 68)
     )
     static let camera = SensorPalette(
-        accent: Color(red: 0.406, green: 0.846, blue: 0.612), // #68D89C, oklch(0.80 0.135 158)
-        hue: Color(red: 0.069, green: 0.359, blue: 0.226)      // #125C3A, oklch(0.42 0.09 158)
+        accent: Color(red: 0.406, green: 0.846, blue: 0.612) // #68D89C, oklch(0.80 0.135 158)
     )
 }
 

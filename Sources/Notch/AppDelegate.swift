@@ -18,6 +18,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let notch = NotchController(services: services)
         notch.show()
         self.notch = notch
+        services.audioController.start()
 
         services.appIndex.refreshNow()
         let apps = AppsProvider(
@@ -59,10 +60,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         systemSnapshot = snapshot
         let audioCommands = CommandAdapters.audioProvider(services.audioController)
         let systemCommands = snapshot.provider()
-        let noteCommands = CommandAdapters.noteProvider(services.noteStore)
 
         // Providers in resolution order, as in the plan: snippets, commands, math, currency, time, apps, web last.
-        let launcher = LauncherController(providers: [snippets, audioCommands, systemCommands, noteCommands, math, currency, time, apps, web])
+        let launcher = LauncherController(providers: [snippets, audioCommands, systemCommands, math, currency, time, apps, web])
 
         // Live data under an open panel: headphones connecting, volume changing, processes loading.
         let audio = services.audioController
@@ -72,16 +72,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             audio.$busyHeadphones.dropFirst().receive(on: DispatchQueue.main).sink { [weak launcher] _ in launcher?.refreshResults() },
             audio.$volume.dropFirst().receive(on: DispatchQueue.main).sink { [weak launcher] _ in launcher?.refreshResults() },
             audio.$isMuted.dropFirst().receive(on: DispatchQueue.main).sink { [weak launcher] _ in launcher?.refreshResults() },
+            // The `sys` readouts update as new samples arrive while the panel is open.
+            services.systemMonitor.$network.dropFirst().receive(on: DispatchQueue.main).sink { [weak launcher] _ in launcher?.refreshResults() },
         ]
         // On each open: rebuild the app list, pick up settings edits, and refresh rates if they are over a day old.
         launcher.rememberFor = { settings.current.rememberQuerySeconds }
-        launcher.onWillOpen = { [appIndex = services.appIndex] in
+        launcher.onWillOpen = { [appIndex = services.appIndex, monitor = services.systemMonitor] in
+            monitor.retain()   // live readouts for `sys`, only while the panel is open
             appIndex.refresh()
             settings.reload()
             snippetStore.reload()
             Task.detached { await rateStore.refreshIfNeeded() }
         }
+        launcher.onDidClose = { [monitor = services.systemMonitor] in monitor.release() }
         self.launcher = launcher
+
+        // Clicking the notch (or its glance) opens the launcher.
+        notch.onActivate = { [weak launcher] in launcher?.open() }
 
         // Option + Space toggles the launcher.
         hotKey = HotKey(keyCode: HotKey.Key.space, modifiers: [.option]) { [weak launcher] in
@@ -103,7 +110,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         item.button?.image = MenuBarIcon.image(mic: false, camera: false)
         let menu = NSMenu()
         menu.addItem(withTitle: "Open Launcher  (⌥Space)", action: #selector(openLauncher), keyEquivalent: "").target = self
-        menu.addItem(withTitle: "Open Notch", action: #selector(openNotch), keyEquivalent: "").target = self
         menu.addItem(withTitle: "Show Welcome", action: #selector(showWelcome), keyEquivalent: "").target = self
         menu.addItem(.separator())
         menu.addItem(withTitle: "Quit Notch", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
@@ -123,5 +129,4 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func openLauncher() { launcher?.toggle() }
     @objc private func showWelcome() { launcher?.close(); welcome?.show() }
-    @objc private func openNotch() { notch?.toggleFromHotKey() }
 }

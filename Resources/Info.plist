@@ -12,6 +12,6 @@
     <key>LSMinimumSystemVersion</key><string>14.0</string>
     <key>LSUIElement</key><true/>
     <key>NSHighResolutionCapable</key><true/>
-    <key>NSBluetoothAlwaysUsageDescription</key><string>Notch shows which Bluetooth devices are connected.</string>
+    <key>NSBluetoothAlwaysUsageDescription</key><string>Notch connects your Bluetooth headphones and shows their battery.</string>
 </dict>
 </plist>

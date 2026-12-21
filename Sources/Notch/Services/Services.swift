@@ -2,12 +2,11 @@ import Foundation
 import NotchCore
 
 /// The long-lived pieces shared by the notch and the launcher, created once by the
-/// app delegate. Audio, System and Notes are written once and used from both.
+/// app delegate. Audio, system readouts and the app index are written once and used from both.
 @MainActor
 final class Services {
     let systemMonitor = SystemMonitor()
     let sensorMonitor = SensorMonitor()
-    let noteStore = NoteStore()
     let audioController = AudioController()
 
     let appIndex = AppIndex()

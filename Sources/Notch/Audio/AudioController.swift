@@ -8,7 +8,7 @@ import IOBluetooth
 /// `system_profiler` for headphone battery (macOS exposes AirPods left/right/case there).
 ///
 /// Device and volume state is event-driven (Core Audio listeners, idle when nothing changes).
-/// Headphones and battery are polled only while the Audio tab is visible.
+/// Headphones and battery are read when the `bt` command is typed (nothing polls).
 @MainActor
 final class AudioController: ObservableObject {
     struct Device: Identifiable, Equatable {
@@ -36,13 +36,9 @@ final class AudioController: ObservableObject {
     @Published private(set) var headphones: [Headphones] = []
     @Published private(set) var busyHeadphones: Set<String> = []
 
-    /// Set while the user drags the slider, so listener updates don't fight the drag.
-    var isEditingVolume = false
-
     private let system = AudioObjectID(kAudioObjectSystemObject)
     private var volumeListenerDevice: AudioDeviceID = 0
     private var volumeListeners: [(AudioObjectPropertyAddress, AudioObjectPropertyListenerBlock)] = []
-    private var pollTimer: Timer?
     private var batteryInFlight = false
     private var connectors: [String: ConnectionTarget] = [:]
     /// Mute fallback for outputs without a mute control (many Bluetooth headsets):
@@ -57,20 +53,6 @@ final class AudioController: ObservableObject {
             }
         }
         refreshDevices()
-    }
-
-    /// Called when the Audio tab appears or disappears.
-    func setVisible(_ visible: Bool) {
-        pollTimer?.invalidate()
-        pollTimer = nil
-        guard visible else { return }
-        refreshHeadphones()
-        let timer = Timer(timeInterval: 30, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated { self?.refreshHeadphones() }
-        }
-        timer.tolerance = 5
-        RunLoop.main.add(timer, forMode: .common)
-        pollTimer = timer
     }
 
     // MARK: Devices
@@ -122,7 +104,7 @@ final class AudioController: ObservableObject {
         var size = UInt32(MemoryLayout<Float32>.size)
         if device != 0, AudioObjectHasProperty(device, &address),
            AudioObjectGetPropertyData(device, &address, 0, nil, &size, &value) == noErr {
-            if !isEditingVolume { volume = value }
+            volume = value
         } else {
             volume = nil
         }

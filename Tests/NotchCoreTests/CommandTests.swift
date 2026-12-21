@@ -233,35 +233,3 @@ private func system(log: Log = Log(), outcome: TerminateOutcome = .sent) -> Syst
         #expect(log.all == ["warm:ports", "warm:processes"])
     }
 }
-
-// MARK: Notes
-
-@MainActor
-@Suite struct NoteCommandTests {
-    private func notes(_ text: String, log: Log = Log()) -> NoteCommandsProvider {
-        NoteCommandsProvider(text: { text }, append: { log.add("append:\($0)") }, open: { log.add("open") })
-    }
-
-    @Test func noteShowsPreviewAndOpens() {
-        let log = Log()
-        let r = notes("first\n\nsecond line\n", log: log).results(for: "note")[0]
-        #expect(r.subtitle == "2 lines · last: second line")
-        r.primary.run()
-        #expect(log.all == ["open"])
-        #expect(notes("").results(for: "note")[0].subtitle == "Empty. Type note <text> to add a line")
-    }
-
-    @Test func noteWithTextAppendsKeepingCase() {
-        let log = Log()
-        let r = notes("", log: log).results(for: "note Call Priya  re: Q1")[0]
-        #expect(r.title == "Add to note")
-        #expect(r.subtitle == "Call Priya  re: Q1")
-        r.primary.run()
-        #expect(log.all == ["append:Call Priya  re: Q1"])
-    }
-
-    @Test func otherWordsIgnored() {
-        #expect(notes("").results(for: "notepad").isEmpty)
-        #expect(notes("").results(for: "notes").isEmpty)         // that is the Notes app
-    }
-}

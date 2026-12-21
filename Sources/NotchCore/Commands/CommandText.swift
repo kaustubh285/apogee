@@ -4,7 +4,7 @@ import Foundation
 struct CommandQuery {
     let word: String
     let rest: String
-    /// The rest with its original case and spacing, for text that is saved (notes).
+    /// The rest with its original case and spacing.
     let rawRest: String
 
     init?(_ query: String) {

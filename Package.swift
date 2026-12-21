@@ -19,7 +19,6 @@ let package = Package(
                 .linkedFramework("Carbon"),
                 .linkedFramework("CoreAudio"),
                 .linkedFramework("CoreMediaIO"),
-                .linkedFramework("CoreWLAN"),
                 .linkedFramework("IOBluetooth"),
                 .linkedFramework("IOKit"),
             ]
