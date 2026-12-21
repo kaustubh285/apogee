@@ -27,7 +27,7 @@ final class HotKey {
         let hotKeyID = EventHotKeyID(signature: OSType(0x4E4F_5443), id: id) // "NOTC"
         let status = RegisterEventHotKey(keyCode, Self.carbonFlags(modifiers), hotKeyID, GetApplicationEventTarget(), 0, &ref)
         if status != noErr {
-            NSLog("Notch: failed to register hotkey (status \(status)); it may be taken by another app")
+            NSLog("Apogee: failed to register hotkey (status \(status)); it may be taken by another app")
         }
     }
 

@@ -1,25 +1,25 @@
-# Notch
+# Apogee
 
-A personal launcher for macOS, with a small ambient notch. **⌥Space** opens a Spotlight-style launcher: apps, math, currency, time zones, snippets, and typed commands for audio and system info. The notch at the top of the screen stays on as a status strip: mic and camera dots, and a hover glance.
+A personal launcher for macOS, with a small ambient notch. (It was called Notch until Dec 21, 2026; its data folder is moved over on first launch.) **⌥Space** opens a Spotlight-style launcher: apps, math, currency, time zones, snippets, and typed commands for audio and system info. The notch at the top of the screen stays on as a status strip: mic and camera dots, and a hover glance.
 
 ## Run
 
 Requires macOS 14+ and Swift 6 (Command Line Tools is enough, no Xcode needed).
 
 ```sh
-scripts/run.sh          # debug build, bundle into build/Notch.app, relaunch
-scripts/bundle.sh       # release build into build/Notch.app
+scripts/run.sh          # debug build, bundle into build/Apogee.app, relaunch
+scripts/bundle.sh       # release build into build/Apogee.app
 scripts/test.sh         # unit tests (Swift Testing; works with Command Line Tools only)
 ```
 
 ```sh
 scripts/make-signing-identity.sh   # once: a local certificate so Bluetooth and Accessibility grants survive rebuilds
-scripts/install.sh                 # release build into ~/Applications/Notch.app and launch it
+scripts/install.sh                 # release build into ~/Applications/Apogee.app and launch it
 ```
 
 `run.sh` and `bundle.sh` sign with that certificate when it exists (it lives in its own keychain, `notch-signing.keychain-db`, with an empty password; your login keychain is not touched) and fall back to an ad-hoc signature otherwise. Grant permissions once to the installed copy.
 
-Menu bar icon: Open Launcher, Show Welcome, **Launch at Login** (checked when on; uses `SMAppService`, so it appears under System Settings, General, Login Items) and Quit. Launch at login points at the app's current path, so turn it on from `~/Applications/Notch.app`, not the build folder.
+Menu bar icon: Open Launcher, Show Welcome, **Launch at Login** (checked when on; uses `SMAppService`, so it appears under System Settings, General, Login Items) and Quit. Launch at login points at the app's current path, so turn it on from `~/Applications/Apogee.app`, not the build folder.
 
 ## Interaction
 
@@ -32,13 +32,13 @@ Menu bar icon: Open Launcher, Show Welcome, **Launch at Login** (checked when on
 
 On a Mac without a notch (or on an external display), it draws a notch-sized pill at the top center. 
 
-On the first launch the notch pulses once and a small card appears (⌥Space, Hover, Type). ↵, Esc or a click dismisses it. It shows once (a `welcomeShown` flag in UserDefaults); **Show Welcome** reopens it, and `defaults delete dev.kd.notch welcomeShown` resets it.
+On the first launch the notch pulses once and a small card appears (⌥Space, Hover, Type). ↵, Esc or a click dismisses it. It shows once (a `welcomeShown` flag in UserDefaults); **Show Welcome** reopens it, and `defaults delete dev.kd.apogee welcomeShown` resets it.
 
 ## Launcher
 
 ⌥Space opens a centered panel on the screen the cursor is on. ↑↓ move, ↵ runs, ⌘↵ runs the secondary action (reveal in Finder), ⌥↵ the alternate (paste a snippet), Esc, a click elsewhere or ⌥Space again closes. A footer shows the keys for the selected row. Results are, in order: snippets, quicklinks, commands, math, units, dates, currency, time, apps, and a web search when nothing matched.
 
-**Apps.** Type a few letters, ↵ opens. Matching is prefix, then word starts (`vsc`), then subsequence, ranked by launch count. The empty query shows the 8 most-launched apps. The app list is rebuilt in the background each time the panel opens. Launch counts (not queries) are kept in `~/Library/Application Support/Notch/launch-counts.json`.
+**Apps.** Type a few letters, ↵ opens. Matching is prefix, then word starts (`vsc`), then subsequence, ranked by launch count. The empty query shows the 8 most-launched apps. The app list is rebuilt in the background each time the panel opens. Launch counts (not queries) are kept in `~/Library/Application Support/Apogee/launch-counts.json`.
 
 **Quick answers** show as a large card; ↵ copies the value, the chip flips to "✓ Copied" for about 0.6 s, then the panel closes.
 
@@ -70,26 +70,26 @@ Currency rates come from [ExchangeRate-API](https://www.exchangerate-api.com)'s 
 - The process and port lists come from `ps` and `lsof`, loaded in the background when you type the command, so rows fill in a moment later.
 - `notes` and `system` are deliberately not commands, so they still launch the Notes and System Settings apps.
 
-**Snippets.** `~/Library/Application Support/Notch/snippets.json` maps a trigger to text (created with two examples on first run, re-read each time the panel opens). Typing an exact trigger, such as `kdw`, shows the snippet: ↵ copies it, ⌥↵ pastes it into the app you came from. `{date}` and `{time}` expand when you use it. Triggers match exactly and win over apps, so keep them short and unlike app names, or prefix them (`;kdw`).
+**Snippets.** `~/Library/Application Support/Apogee/snippets.json` maps a trigger to text (created with two examples on first run, re-read each time the panel opens). Typing an exact trigger, such as `kdw`, shows the snippet: ↵ copies it, ⌥↵ pastes it into the app you came from. `{date}` and `{time}` expand when you use it. Triggers match exactly and win over apps, so keep them short and unlike app names, or prefix them (`;kdw`).
 
 - `snip add kdw https://your-link` adds one. Copy something and type `snip add kdw` to use the clipboard, which is read only when you press ↵.
 - `snip remove kdw` removes one (↵ on the row; nothing is deleted before that), `snip` lists them all, and `snip edit` opens the JSON file (the way to write multi-line snippets).
 - The first ⌥↵ asks for Accessibility permission, once, to send ⌘V. Without it the text is still copied, so you can paste yourself. Nothing watches your keystrokes.
 
-**Quicklinks.** `~/Library/Application Support/Notch/links.json` maps a trigger to a web address (seeded with `gh`, `cal` and `yt`). An exact trigger shows the link: ↵ opens it, ⌘↵ copies the address. A URL containing `%s` takes a search, so `yt lofi beats` opens YouTube results for it. `link add docs developer.apple.com` adds one (a missing `https://` is filled in, and only web addresses are accepted), `link remove docs` removes one, `link` lists them, `link edit` opens the file. Nothing is fetched; Notch only hands the URL to your browser.
+**Quicklinks.** `~/Library/Application Support/Apogee/links.json` maps a trigger to a web address (seeded with `gh`, `cal` and `yt`). An exact trigger shows the link: ↵ opens it, ⌘↵ copies the address. A URL containing `%s` takes a search, so `yt lofi beats` opens YouTube results for it. `link add docs developer.apple.com` adds one (a missing `https://` is filled in, and only web addresses are accepted), `link remove docs` removes one, `link` lists them, `link edit` opens the file. Nothing is fetched; Apogee only hands the URL to your browser.
 
 **At a glance.** The empty field shows the date and battery on its right, and the footer shows CPU and memory on the right, sampled only while the panel is open.
 
 **Query memory.** Reopening the launcher within 90 seconds brings back the last query, selected so typing replaces it. It is kept after dismissing the panel or copying a quick answer, and dropped after launching an app or a web search. It lives in memory only.
 
-**Settings.** `~/Library/Application Support/Notch/settings.json` is created on first run and re-read each time the panel opens:
+**Settings.** `~/Library/Application Support/Apogee/settings.json` is created on first run and re-read each time the panel opens:
 
 ```json
 { "homeCurrency": "GBP", "homeTimeZone": "Europe/London", "cityAliases": { "work": "Asia/Singapore" },
   "webSearchURL": "https://www.google.com/search?q=%s", "rememberQuerySeconds": 90 }
 ```
 
-## Notch
+## The notch
 
 - **Closed:** a black pill matching the physical notch. While the microphone or camera is in use it widens slightly (a 22 pt wing each side, since pixels behind the physical cutout don't exist) and shows tiny glowing dots in the right wing, where macOS puts its own indicator: amber for the mic, mint for the camera. The menu bar icon mirrors them.
 - **Glance (hover):** one header line (who is using the mic or camera, otherwise the date; battery on the right) and one row of CPU, memory and network. While live, a faint wash of the signal color fades down from the top. It springs open and closed.
@@ -99,18 +99,18 @@ Currency rates come from [ExchangeRate-API](https://www.exchangerate-api.com)'s 
 
 ## Privacy
 
-No private APIs, no global keystroke monitoring (the hotkey uses Carbon, which needs no Accessibility permission), no accounts, analytics or telemetry. The clipboard is read only when you press ↵ on a snippet add. The only network request is the daily exchange-rate download. Data stays as plain files in `~/Library/Application Support/Notch/`.
+No private APIs, no global keystroke monitoring (the hotkey uses Carbon, which needs no Accessibility permission), no accounts, analytics or telemetry. The clipboard is read only when you press ↵ on a snippet add. The only network request is the daily exchange-rate download. Data stays as plain files in `~/Library/Application Support/Apogee/`.
 
 ## Layout
 
 | Path | Role |
 |---|---|
-| `Sources/NotchCore/` | UI-free library: search providers (apps, math, currency, time, snippets, commands, web), `SearchViewModel`, settings. Unit tested |
-| `Sources/Notch/Launcher/` | `LauncherPanel`, `LauncherView`, `LauncherController` (keys, screen choice, dismissal), the welcome card, theme |
-| `Sources/Notch/Commands/` | Adapters from the pure command providers to `AudioController`, `SystemMonitor` and the process readers |
-| `Sources/Notch/Services/` | `Services`, the shared monitors and stores |
-| `Sources/Notch/Audio/` | `AudioController`: devices, volume, headphones, battery |
-| `Sources/Notch/System/` | Readers (CPU, memory, network, battery, processes, ports), `SystemMonitor`, `SensorMonitor` |
+| `Sources/ApogeeCore/` | UI-free library: search providers (apps, math, currency, time, snippets, commands, web), `SearchViewModel`, settings. Unit tested |
+| `Sources/Apogee/Launcher/` | `LauncherPanel`, `LauncherView`, `LauncherController` (keys, screen choice, dismissal), the welcome card, theme |
+| `Sources/Apogee/Commands/` | Adapters from the pure command providers to `AudioController`, `SystemMonitor` and the process readers |
+| `Sources/Apogee/Services/` | `Services`, the shared monitors and stores |
+| `Sources/Apogee/Audio/` | `AudioController`: devices, volume, headphones, battery |
+| `Sources/Apogee/System/` | Readers (CPU, memory, network, battery, processes, ports), `SystemMonitor`, `SensorMonitor` |
 | `NotchGeometry`, `NotchPanel`, `NotchController`, `NotchView`, `NotchShape` | The ambient notch: geometry, non-activating panel, hover logic, SwiftUI |
 | `HotKey.swift`, `Paster.swift`, `MenuBarIcon.swift` | Carbon hotkey, snippet paste, menu bar icon |
 
@@ -118,4 +118,4 @@ The geometry and "fixed canvas, animated shape" ideas come from [supreme-notch](
 
 ## Next
 
-Renaming the app.
+Nothing queued. Ideas: a quicklink for files and folders, snippet folders, a way to reorder results.

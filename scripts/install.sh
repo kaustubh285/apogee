@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
-# Builds a release Notch.app and installs it to ~/Applications, the copy that launches at login.
+# Builds a release Apogee.app and installs it to ~/Applications, the copy that launches at login.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 "$ROOT/scripts/bundle.sh" release
-pkill -x Notch 2>/dev/null || true
+pkill -x Apogee 2>/dev/null || true
+rm -rf "$HOME/Applications/Notch.app"   # the old name
 mkdir -p "$HOME/Applications"
-rm -rf "$HOME/Applications/Notch.app"
-cp -R "$ROOT/build/Notch.app" "$HOME/Applications/Notch.app"
-open "$HOME/Applications/Notch.app"
-echo "Installed to ~/Applications/Notch.app"
+rm -rf "$HOME/Applications/Apogee.app"
+cp -R "$ROOT/build/Apogee.app" "$HOME/Applications/Apogee.app"
+open "$HOME/Applications/Apogee.app"
+echo "Installed to ~/Applications/Apogee.app"

@@ -34,7 +34,7 @@ enum MenuBarIcon {
             return true
         }
         image.isTemplate = !live
-        image.accessibilityDescription = micOn ? "Notch, microphone in use" : cameraOn ? "Notch, camera in use" : "Notch"
+        image.accessibilityDescription = micOn ? "Apogee, microphone in use" : cameraOn ? "Apogee, camera in use" : "Apogee"
         return image
     }
 }

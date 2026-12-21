@@ -98,7 +98,7 @@ struct WelcomeView: View {
                 NotchGlyph()
                     .stroke(LauncherTheme.text, style: StrokeStyle(lineWidth: 1.4, lineJoin: .round))
                     .frame(width: 26, height: 20)
-                Text("Notch is running")
+                Text("Apogee is running")
                     .font(.system(size: 20, weight: .semibold))
             }
             VStack(alignment: .leading, spacing: 8) {

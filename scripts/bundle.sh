@@ -1,19 +1,19 @@
 #!/usr/bin/env bash
-# Builds Notch.app from the Swift package. No Xcode required (Command Line Tools is enough).
+# Builds Apogee.app from the Swift package. No Xcode required (Command Line Tools is enough).
 # Usage: scripts/bundle.sh [debug|release]   (default: release)
 set -euo pipefail
 
 CONFIG="${1:-release}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-APP="$ROOT/build/Notch.app"
+APP="$ROOT/build/Apogee.app"
 
 cd "$ROOT"
 swift build -c "$CONFIG"
-BIN="$(swift build -c "$CONFIG" --show-bin-path)/Notch"
+BIN="$(swift build -c "$CONFIG" --show-bin-path)/Apogee"
 
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-cp "$BIN" "$APP/Contents/MacOS/Notch"
+cp "$BIN" "$APP/Contents/MacOS/Apogee"
 cp "$ROOT/Resources/Info.plist" "$APP/Contents/Info.plist"
 
 # Sign with the stable local identity when it exists (scripts/make-signing-identity.sh), so Bluetooth and

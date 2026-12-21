@@ -1,7 +1,7 @@
 import Foundation
 
 /// Text snippets: a trigger mapped to text, kept as plain JSON the user can edit by hand
-/// (`~/Library/Application Support/Notch/snippets.json`). Re-read each time the launcher
+/// (`~/Library/Application Support/Apogee/snippets.json`). Re-read each time the launcher
 /// opens; a half-edited, invalid file keeps the last good snippets.
 public final class SnippetStore: @unchecked Sendable {
     public static let starter: [String: String] = [

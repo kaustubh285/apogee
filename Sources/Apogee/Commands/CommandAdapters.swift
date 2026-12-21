@@ -1,8 +1,8 @@
 import AppKit
 import CoreAudio
-import NotchCore
+import ApogeeCore
 
-/// Connects the launcher's typed commands (pure providers in NotchCore) to the controllers that
+/// Connects the launcher's typed commands (pure providers in ApogeeCore) to the controllers that
 /// already do the work. The providers only see small value types and closures.
 @MainActor
 enum CommandAdapters {

@@ -1,7 +1,7 @@
 import AppKit
 import ServiceManagement
 import Combine
-import NotchCore
+import ApogeeCore
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
@@ -131,7 +131,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         launchAtLoginItem = login
         menu.delegate = self
         menu.addItem(.separator())
-        menu.addItem(withTitle: "Quit Notch", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        menu.addItem(withTitle: "Quit Apogee", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         item.menu = menu
         statusItem = item
 
@@ -151,7 +151,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         do {
             if service.status == .enabled { try service.unregister() } else { try service.register() }
         } catch {
-            NSLog("Notch: launch at login failed: %@", error.localizedDescription)
+            NSLog("Apogee: launch at login failed: %@", error.localizedDescription)
         }
         refreshLaunchAtLogin()
     }

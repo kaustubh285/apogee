@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import NotchCore
+@testable import ApogeeCore
 
 private func unit(_ q: String) -> SearchResult? { UnitProvider(copy: { _ in }).results(for: q).first }
 

@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import NotchCore
+@testable import ApogeeCore
 
 private let safari = AppEntry(name: "Safari", path: "/Applications/Safari.app", bundleID: "com.apple.Safari")
 private let vscode = AppEntry(name: "Visual Studio Code", path: "/Applications/Visual Studio Code.app", bundleID: "com.vscode")

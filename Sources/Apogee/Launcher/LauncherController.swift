@@ -1,6 +1,6 @@
 import AppKit
 import Combine
-import NotchCore
+import ApogeeCore
 import SwiftUI
 
 /// Owns the launcher panel: where it appears, which keys it handles, and when it closes.

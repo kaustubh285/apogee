@@ -2,18 +2,18 @@
 import PackageDescription
 
 let package = Package(
-    name: "Notch",
+    name: "Apogee",
     platforms: [.macOS(.v14)],
     targets: [
         // UI-free logic (search providers, view model). Unit tested.
         .target(
-            name: "NotchCore",
-            path: "Sources/NotchCore"
+            name: "ApogeeCore",
+            path: "Sources/ApogeeCore"
         ),
         .executableTarget(
-            name: "Notch",
-            dependencies: ["NotchCore"],
-            path: "Sources/Notch",
+            name: "Apogee",
+            dependencies: ["ApogeeCore"],
+            path: "Sources/Apogee",
             linkerSettings: [
                 .linkedFramework("AudioToolbox"),
                 .linkedFramework("Carbon"),
@@ -24,9 +24,9 @@ let package = Package(
             ]
         ),
         .testTarget(
-            name: "NotchCoreTests",
-            dependencies: ["NotchCore"],
-            path: "Tests/NotchCoreTests"
+            name: "ApogeeCoreTests",
+            dependencies: ["ApogeeCore"],
+            path: "Tests/ApogeeCoreTests"
         ),
     ],
     swiftLanguageModes: [.v5]

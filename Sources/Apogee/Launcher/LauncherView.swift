@@ -1,5 +1,5 @@
 import AppKit
-import NotchCore
+import ApogeeCore
 import SwiftUI
 
 /// Drives the open and close motion from the design: open is a 120 ms fade with a scale from 0.97,

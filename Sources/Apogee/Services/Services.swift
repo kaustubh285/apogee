@@ -1,5 +1,5 @@
 import Foundation
-import NotchCore
+import ApogeeCore
 
 /// The long-lived pieces shared by the notch and the launcher, created once by the
 /// app delegate. Audio, system readouts and the app index are written once and used from both.
@@ -17,8 +17,15 @@ final class Services {
     let links = SnippetStore(fileURL: Services.supportFolder.appendingPathComponent("links.json"), starter: LinksProvider.starter)
     let rateStore = RateStore(fileURL: Services.supportFolder.appendingPathComponent("rates.json"))
 
+    /// `~/Library/Application Support/Apogee`. The app used to be called Notch; its folder is moved over once.
     static var supportFolder: URL {
-        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("Notch", isDirectory: true)
+        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        let folder = base.appendingPathComponent("Apogee", isDirectory: true)
+        let old = base.appendingPathComponent("Notch", isDirectory: true)
+        let fm = FileManager.default
+        if !fm.fileExists(atPath: folder.path), fm.fileExists(atPath: old.path) {
+            try? fm.moveItem(at: old, to: folder)
+        }
+        return folder
     }
 }

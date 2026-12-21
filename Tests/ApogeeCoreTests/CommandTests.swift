@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import NotchCore
+@testable import ApogeeCore
 
 private final class Log: @unchecked Sendable {
     private let lock = NSLock(); private var items: [String] = []

@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import NotchCore
+@testable import ApogeeCore
 
 private struct Fixed: SearchProvider {
     let items: [(String, String)]

@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import NotchCore
+@testable import ApogeeCore
 
 private func calc(_ s: String) -> Double? { MathParser.evaluate(s)?.value }
 

@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import NotchCore
+@testable import ApogeeCore
 
 @Suite struct WebFallbackTests {
     private let provider = WebFallbackProvider(settings: { Settings() }, open: { _ in })
