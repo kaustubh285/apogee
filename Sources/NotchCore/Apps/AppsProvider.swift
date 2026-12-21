@@ -47,21 +47,23 @@ public struct AppsProvider: SearchProvider {
                 }
                 .map { $0.app }
         }
-        return ranked.map(makeResult)
+        let section = trimmed.isEmpty ? "Most launched" : nil
+        return ranked.map { makeResult($0, section: section) }
     }
 
-    private func makeResult(_ app: AppEntry) -> SearchResult {
+    private func makeResult(_ app: AppEntry, section: String?) -> SearchResult {
         let counts = counts, open = open, reveal = reveal
         return SearchResult(
             id: "app:\(app.id)",
             title: app.name,
             subtitle: (app.path as NSString).deletingLastPathComponent,
             icon: .file(app.path),
-            primary: SearchAction("↵ Open") {
+            primary: SearchAction("Open") {
                 counts.record(app.id)
                 open(app)
             },
-            secondary: SearchAction("⌘↵ Reveal in Finder") { reveal(app) }
+            secondary: SearchAction("Reveal") { reveal(app) },
+            section: section
         )
     }
 }

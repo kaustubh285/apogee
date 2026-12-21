@@ -18,7 +18,7 @@ public struct EchoProvider: SearchProvider {
             title: trimmed,
             subtitle: "Echo",
             icon: .symbol("text.cursor"),
-            primary: SearchAction("↵ Copy") {}
+            primary: SearchAction("Copy") {}
         )]
     }
 }
