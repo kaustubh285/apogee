@@ -41,6 +41,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let settings = services.settings
         let rateStore = services.rateStore
         let math = MathProvider(copy: copy)
+        let units = UnitProvider(copy: copy)
+        let dates = DateProvider(copy: copy)
         let currency = CurrencyProvider(rates: { rateStore.table }, settings: { settings.current }, isOffline: { rateStore.lastRefreshFailed }, copy: copy)
         let time = TimeProvider(settings: { settings.current }, copy: copy)
 
@@ -64,7 +66,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let systemCommands = snapshot.provider()
 
         // Providers in resolution order, as in the plan: snippets, commands, math, currency, time, apps, web last.
-        let launcher = LauncherController(providers: [snippets, audioCommands, systemCommands, math, currency, time, apps, web], sensors: services.sensorMonitor)
+        let launcher = LauncherController(providers: [snippets, audioCommands, systemCommands, math, units, dates, currency, time, apps, web], sensors: services.sensorMonitor)
 
         // Live data under an open panel: headphones connecting, volume changing, processes loading.
         let audio = services.audioController

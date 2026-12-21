@@ -36,7 +36,7 @@ On the first launch the notch pulses once and a small card appears (⌥Space, Ho
 
 ## Launcher
 
-⌥Space opens a centered panel on the screen the cursor is on. ↑↓ move, ↵ runs, ⌘↵ runs the secondary action (reveal in Finder), ⌥↵ the alternate (paste a snippet), Esc, a click elsewhere or ⌥Space again closes. A footer shows the keys for the selected row. Results are, in order: snippets, commands, math, currency, time, apps, and a web search when nothing matched.
+⌥Space opens a centered panel on the screen the cursor is on. ↑↓ move, ↵ runs, ⌘↵ runs the secondary action (reveal in Finder), ⌥↵ the alternate (paste a snippet), Esc, a click elsewhere or ⌥Space again closes. A footer shows the keys for the selected row. Results are, in order: snippets, commands, math, units, dates, currency, time, apps, and a web search when nothing matched.
 
 **Apps.** Type a few letters, ↵ opens. Matching is prefix, then word starts (`vsc`), then subsequence, ranked by launch count. The empty query shows the 8 most-launched apps. The app list is rebuilt in the background each time the panel opens. Launch counts (not queries) are kept in `~/Library/Application Support/Notch/launch-counts.json`.
 
@@ -45,6 +45,8 @@ On the first launch the notch pulses once and a small card appears (⌥Space, Ho
 | Type | You get |
 |---|---|
 | `12*(3+4)`, `20% of 150`, `100 + 10%`, `2^10`, `sqrt(144)`, `1,000 * 2` | The result. Hand-written parser, no `NSExpression` |
+| `5 km in miles`, `72 f to c`, `10 lb to kg`, `1 gib to mb`, `5 km` | Unit conversions: length, mass, volume, speed, temperature, data, time. With no target, `5 km` goes to the matching US unit (and back). Time and data need a target (`90 min to h`) |
+| `days until dec 25`, `days since jan 1 2026`, `in 3 weeks`, `2 months ago`, `10 days from now` | Date math. Dates are `dec 25`, `25 dec`, `12/25`, `12/25/2026` (US order) or `2026-12-25`; without a year, `until` picks the next one and `since` the last |
 | `100 usd to gbp`, `50 eur in inr`, `$20 to eur`, `100 usd` (to your home currency) | The converted amount, the rate and the rate date |
 | `time tokyo`, `time in new york`, `time tokyo, sf`, `time` | Local time, day offset, gap from your home city |
 
@@ -112,4 +114,4 @@ The geometry and "fixed canvas, animated shape" ideas come from [supreme-notch](
 
 ## Next
 
-Unit conversion and date math, and quicklinks.
+Quicklinks.
