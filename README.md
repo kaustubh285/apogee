@@ -36,7 +36,7 @@ On the first launch the notch pulses once and a small card appears (⌥Space, Ho
 
 ## Launcher
 
-⌥Space opens a centered panel on the screen the cursor is on. ↑↓ move, ↵ runs, ⌘↵ runs the secondary action (reveal in Finder), ⌥↵ the alternate (paste a snippet), Esc, a click elsewhere or ⌥Space again closes. A footer shows the keys for the selected row. Results are, in order: snippets, commands, math, units, dates, currency, time, apps, and a web search when nothing matched.
+⌥Space opens a centered panel on the screen the cursor is on. ↑↓ move, ↵ runs, ⌘↵ runs the secondary action (reveal in Finder), ⌥↵ the alternate (paste a snippet), Esc, a click elsewhere or ⌥Space again closes. A footer shows the keys for the selected row. Results are, in order: snippets, quicklinks, commands, math, units, dates, currency, time, apps, and a web search when nothing matched.
 
 **Apps.** Type a few letters, ↵ opens. Matching is prefix, then word starts (`vsc`), then subsequence, ranked by launch count. The empty query shows the 8 most-launched apps. The app list is rebuilt in the background each time the panel opens. Launch counts (not queries) are kept in `~/Library/Application Support/Notch/launch-counts.json`.
 
@@ -46,7 +46,7 @@ On the first launch the notch pulses once and a small card appears (⌥Space, Ho
 |---|---|
 | `12*(3+4)`, `20% of 150`, `100 + 10%`, `2^10`, `sqrt(144)`, `1,000 * 2` | The result. Hand-written parser, no `NSExpression` |
 | `5 km in miles`, `72 f to c`, `10 lb to kg`, `1 gib to mb`, `5 km` | Unit conversions: length, mass, volume, speed, temperature, data, time. With no target, `5 km` goes to the matching US unit (and back). Time and data need a target (`90 min to h`) |
-| `days until dec 25`, `days since jan 1 2026`, `in 3 weeks`, `2 months ago`, `10 days from now` | Date math. Dates are `dec 25`, `25 dec`, `12/25`, `12/25/2026` (US order) or `2026-12-25`; without a year, `until` picks the next one and `since` the last |
+| `dec 25`, `jan 1 2026`, `in 3 weeks`, `2 months ago`, `10 days from now` | Date math. A bare date shows the days until it (or ago, if it is past); without a year it is the next one. Dates are `dec 25`, `25 dec`, `12/25/2026` (US order) or `2026-12-25`. A bare `12/25` stays a calculation. The offsets show the date they land on |
 | `100 usd to gbp`, `50 eur in inr`, `$20 to eur`, `100 usd` (to your home currency) | The converted amount, the rate and the rate date |
 | `time tokyo`, `time in new york`, `time tokyo, sf`, `time` | Local time, day offset, gap from your home city |
 
@@ -75,6 +75,10 @@ Currency rates come from [ExchangeRate-API](https://www.exchangerate-api.com)'s 
 - `snip add kdw https://your-link` adds one. Copy something and type `snip add kdw` to use the clipboard, which is read only when you press ↵.
 - `snip remove kdw` removes one (↵ on the row; nothing is deleted before that), `snip` lists them all, and `snip edit` opens the JSON file (the way to write multi-line snippets).
 - The first ⌥↵ asks for Accessibility permission, once, to send ⌘V. Without it the text is still copied, so you can paste yourself. Nothing watches your keystrokes.
+
+**Quicklinks.** `~/Library/Application Support/Notch/links.json` maps a trigger to a web address (seeded with `gh`, `cal` and `yt`). An exact trigger shows the link: ↵ opens it, ⌘↵ copies the address. A URL containing `%s` takes a search, so `yt lofi beats` opens YouTube results for it. `link add docs developer.apple.com` adds one (a missing `https://` is filled in, and only web addresses are accepted), `link remove docs` removes one, `link` lists them, `link edit` opens the file. Nothing is fetched; Notch only hands the URL to your browser.
+
+**At a glance.** The empty field shows the date and battery on its right, and the footer shows CPU and memory on the right, sampled only while the panel is open.
 
 **Query memory.** Reopening the launcher within 90 seconds brings back the last query, selected so typing replaces it. It is kept after dismissing the panel or copying a quick answer, and dropped after launching an app or a web search. It lives in memory only.
 
@@ -114,4 +118,4 @@ The geometry and "fixed canvas, animated shape" ideas come from [supreme-notch](
 
 ## Next
 
-Quicklinks.
+Renaming the app.

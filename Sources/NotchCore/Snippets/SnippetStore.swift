@@ -9,14 +9,16 @@ public final class SnippetStore: @unchecked Sendable {
         ";now": "{date} {time}",
     ]
 
+    private let starterContents: [String: String]
     private let lock = NSLock()
     private var snippets: [String: String] = [:]   // keyed by lowercased trigger
     public let fileURL: URL?
 
     /// Pass nil for an in-memory store (tests). A missing file is created with a couple of
     /// examples so there is something to find and edit.
-    public init(fileURL: URL?, initial: [String: String] = [:]) {
+    public init(fileURL: URL?, initial: [String: String] = [:], starter: [String: String] = SnippetStore.starter) {
         self.fileURL = fileURL
+        self.starterContents = starter
         snippets = Dictionary(uniqueKeysWithValues: initial.map { ($0.key.lowercased(), $0.value) })
         reload()
     }
@@ -57,7 +59,7 @@ public final class SnippetStore: @unchecked Sendable {
             let encoder = JSONEncoder()
             encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
             try? FileManager.default.createDirectory(at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try? encoder.encode(Self.starter).write(to: fileURL, options: .atomic)
+            try? encoder.encode(starterContents).write(to: fileURL, options: .atomic)
         }
         guard let data = try? Data(contentsOf: fileURL),
               let decoded = try? JSONDecoder().decode([String: String].self, from: data) else { return }

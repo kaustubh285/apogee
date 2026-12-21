@@ -54,3 +54,15 @@ final class SystemMonitor: ObservableObject {
         if let rate = networkReader.read() { network = rate }
     }
 }
+
+
+extension SystemMonitor {
+    /// "12%", or "–" until the first two samples exist.
+    var cpuText: String { hasRates ? "\(Int((cpu * 100).rounded()))%" : "–" }
+
+    /// "8.1 GB", or "–" before the first sample.
+    var memoryText: String {
+        guard let used = memory?.used else { return "–" }
+        return String(format: "%.1f GB", Double(used) / 1_073_741_824)
+    }
+}

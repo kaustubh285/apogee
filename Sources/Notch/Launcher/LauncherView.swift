@@ -92,6 +92,7 @@ struct LauncherView: View {
     @ObservedObject var model: SearchViewModel
     @ObservedObject var presentation: LauncherPresentation
     @ObservedObject var sensors: SensorMonitor
+    let monitor: SystemMonitor
     @FocusState private var fieldFocused: Bool
 
     private var reduceMotion: Bool { LauncherPresentation.reduceMotion }
@@ -158,7 +159,10 @@ struct LauncherView: View {
                 .tint(LauncherTheme.accent)
                 .focused($fieldFocused)
                 .autocorrectionDisabled()
-            if !model.query.isEmpty {
+            if model.query.isEmpty {
+                // Room on the right of the empty field: the date and the battery, at a glance.
+                FieldStats(monitor: monitor)
+            } else {
                 KeyChip(text: "esc", subtle: true)
             }
         }
@@ -224,12 +228,49 @@ struct LauncherView: View {
                         Text(verbatim: signal).lineLimit(1)
                     }
                 }
+                FooterStats(monitor: monitor)
             }
             .font(.system(size: 11))
             .foregroundStyle(LauncherTheme.text2)
             .padding(.horizontal, 16)
             .frame(height: LauncherMetrics.footerHeight)
         }
+    }
+}
+
+// MARK: Stats
+
+/// Date and battery in the empty field's right side. Its own view, so the 1.5 s samples redraw only this.
+private struct FieldStats: View {
+    @ObservedObject var monitor: SystemMonitor
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Text(Date.now, format: .dateTime.weekday(.abbreviated).month(.abbreviated).day())
+            if let battery = monitor.battery {
+                HStack(spacing: 6) {
+                    BatteryGlyph(fraction: Double(battery.percent) / 100)
+                    Text("\(battery.isCharging ? "⚡ " : "")\(battery.percent)%").monospacedDigit()
+                }
+            }
+        }
+        .font(.system(size: 12))
+        .foregroundStyle(LauncherTheme.text3)
+    }
+}
+
+/// CPU and memory at the right end of the footer.
+private struct FooterStats: View {
+    @ObservedObject var monitor: SystemMonitor
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Text("CPU \(monitor.cpuText)")
+            Text("Mem \(monitor.memoryText)")
+        }
+        .monospacedDigit()
+        .foregroundStyle(LauncherTheme.text3)
+        .lineLimit(1)
     }
 }
 

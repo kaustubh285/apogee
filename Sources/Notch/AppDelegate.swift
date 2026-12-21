@@ -58,6 +58,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             remove: { trigger in snippetStore.remove(trigger) },
             clipboard: { NSPasteboard.general.string(forType: .string) }
         )
+        let linkStore = services.links
+        let links = LinksProvider(
+            links: { linkStore.all },
+            open: { url in NSWorkspace.shared.open(url) },
+            copy: copy,
+            editFile: { if let url = linkStore.fileURL { NSWorkspace.shared.open(url) } },
+            add: { trigger, url in linkStore.set(trigger, to: url) },
+            remove: { trigger in linkStore.remove(trigger) }
+        )
         let web = WebFallbackProvider(settings: { settings.current }, open: { url in NSWorkspace.shared.open(url) })
 
         let snapshot = SystemSnapshot(monitor: services.systemMonitor)
@@ -66,7 +75,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let systemCommands = snapshot.provider()
 
         // Providers in resolution order, as in the plan: snippets, commands, math, currency, time, apps, web last.
-        let launcher = LauncherController(providers: [snippets, audioCommands, systemCommands, math, units, dates, currency, time, apps, web], sensors: services.sensorMonitor)
+        let launcher = LauncherController(providers: [snippets, links, audioCommands, systemCommands, math, units, dates, currency, time, apps, web], sensors: services.sensorMonitor, monitor: services.systemMonitor)
 
         // Live data under an open panel: headphones connecting, volume changing, processes loading.
         let audio = services.audioController
@@ -86,6 +95,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             appIndex.refresh()
             settings.reload()
             snippetStore.reload()
+            linkStore.reload()
             Task.detached { await rateStore.refreshIfNeeded() }
         }
         launcher.onDidClose = { [monitor = services.systemMonitor] in monitor.release() }

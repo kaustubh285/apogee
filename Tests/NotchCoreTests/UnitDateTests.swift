@@ -68,27 +68,25 @@ private func unit(_ q: String) -> SearchResult? { UnitProvider(copy: { _ in }).r
         #expect(DateProvider.parseDate("dec 25") == .init(year: nil, month: 12, day: 25))
         #expect(DateProvider.parseDate("December 25th, 2027") == .init(year: 2027, month: 12, day: 25))
         #expect(DateProvider.parseDate("25 dec") == .init(year: nil, month: 12, day: 25))
-        #expect(DateProvider.parseDate("12/25") == .init(year: nil, month: 12, day: 25))
+        #expect(DateProvider.parseDate("12/25") == nil)
+        #expect(DateProvider.parseDate("12/25/2026") == .init(year: 2026, month: 12, day: 25))
         #expect(DateProvider.parseDate("1/2/27") == .init(year: 2027, month: 1, day: 2))
         #expect(DateProvider.parseDate("2027-03-04") == .init(year: 2027, month: 3, day: 4))
         #expect(DateProvider.parseDate("banana 5") == nil)
         #expect(DateProvider.parseDate("13/40") == nil)
     }
 
-    @Test func daysUntil() {
-        #expect(date("days until dec 25")?.title == "4 days")
-        #expect(date("days until dec 25")?.subtitle == "until Fri, Dec 25, 2026")
-        #expect(date("days until dec 21")?.title == "Today")
-        #expect(date("days until jan 1")?.title == "11 days")        // rolls to next year
-        #expect(date("days until tomorrow")?.title == "1 day")
-        #expect(date("days until 2027-12-21")?.title == "365 days")
-        #expect(date("days until feb 30") == nil)
-    }
-
-    @Test func daysSince() {
-        #expect(date("days since dec 1")?.title == "20 days")
-        #expect(date("days since dec 25")?.title == "361 days")      // last year's, since this year's is ahead
-        #expect(date("days since 2026-01-01")?.title == "354 days")
+    @Test func bareDateShowsDaysAway() {
+        #expect(date("dec 25")?.title == "4 days")
+        #expect(date("dec 25")?.subtitle == "until Fri, Dec 25, 2026")
+        #expect(date("dec 21")?.title == "Today")
+        #expect(date("jan 1")?.title == "11 days")                 // no year: rolls to the next one
+        #expect(date("jan 1 2026")?.title == "354 days ago")
+        #expect(date("jan 1 2026")?.subtitle == "Thu, Jan 1, 2026")
+        #expect(date("2027-12-21")?.title == "365 days")
+        #expect(date("dec 22 2026")?.title == "1 day")
+        #expect(date("feb 30") == nil)
+        #expect(date("12/25") == nil)                               // the calculator's division
     }
 
     @Test func offsets() {
@@ -98,5 +96,58 @@ private func unit(_ q: String) -> SearchResult? { UnitProvider(copy: { _ in }).r
         #expect(date("2 months ago")?.title == "Wed, Oct 21, 2026")
         #expect(date("1 year ago")?.subtitle == "1 year ago")
         #expect(date("in a while") == nil)
+    }
+}
+
+private final class Opened: @unchecked Sendable {
+    private let lock = NSLock(); private var urls: [URL] = []; private var store: [String: String] = [:]
+    func open(_ u: URL) { lock.withLock { urls.append(u) } }
+    var last: URL? { lock.withLock { urls.last } }
+    func add(_ k: String, _ v: String) { lock.withLock { store[k] = v } }
+    var added: [String: String] { lock.withLock { store } }
+}
+
+@Suite struct LinksTests {
+    private func provider(_ box: Opened = Opened()) -> LinksProvider {
+        LinksProvider(links: { LinksProvider.starter }, open: { box.open($0) }, copy: { _ in }, editFile: {},
+                      add: { box.add($0, $1) })
+    }
+
+    @Test func exactTriggerOpens() async {
+        let box = Opened()
+        let rows = provider(box).results(for: "gh")
+        #expect(rows.count == 1)
+        #expect(rows[0].title == "Open github.com")
+        await rows[0].primary.run()
+        #expect(box.last?.absoluteString == "https://github.com")
+        #expect(provider().results(for: "githu").isEmpty)           // exact, never prefix
+    }
+
+    @Test func searchTemplatesTakeTheRestOfTheQuery() async {
+        let box = Opened()
+        let rows = provider(box).results(for: "yt lofi beats & chill")
+        #expect(rows[0].title == "Search youtube.com for “lofi beats & chill”")
+        await rows[0].primary.run()
+        #expect(box.last?.absoluteString == "https://www.youtube.com/results?search_query=lofi%20beats%20%26%20chill")
+        #expect(provider().results(for: "gh")[0].subtitle == "Quicklink · gh")
+    }
+
+    @Test func addNormalizesAndValidates() async {
+        let box = Opened()
+        let ok = provider(box).results(for: "link add docs developer.apple.com")
+        #expect(ok[0].title == "Add quicklink “docs”")
+        #expect(ok[0].subtitle == "https://developer.apple.com")
+        await ok[0].primary.run()
+        #expect(box.added["docs"] == "https://developer.apple.com")
+        #expect(provider().results(for: "link add x javascript:alert(1)")[0].title == "That is not a web address")
+        #expect(provider().results(for: "link add x not a url")[0].title == "That is not a web address")
+        #expect(provider().results(for: "link add gh")[0].title.hasPrefix("Add quicklink"))
+    }
+
+    @Test func listsAndRemoves() {
+        let list = provider().results(for: "link")
+        #expect(list[0].id == "link:edit")
+        #expect(list.count == 1 + LinksProvider.starter.count)
+        #expect(provider().results(for: "link remove ca")[0].title == "Remove quicklink “cal”")
     }
 }

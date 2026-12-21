@@ -1,7 +1,7 @@
 import Foundation
 
-/// Date math as quick answers:
-/// `days until dec 25`, `days since jan 1 2026`, `in 3 weeks`, `2 months ago`, `10 days from now`.
+/// Date math as quick answers: a bare date (`dec 25`, `jan 1 2026`) shows how many days away it is,
+/// and `in 3 weeks`, `2 months ago`, `10 days from now` show the date that lands on.
 public struct DateProvider: SearchProvider {
     private let copy: @MainActor @Sendable (String) -> Void
     private let now: @Sendable () -> Date
@@ -47,8 +47,8 @@ public struct DateProvider: SearchProvider {
         if let g = match(#"(\d{4})-(\d{1,2})-(\d{1,2})"#, t), let y = int(g[0]), let mo = int(g[1]), let d = int(g[2]) {
             return valid(y, mo, d)
         }
-        // 12/25, 12/25/2026, 12/25/26 (US order)
-        if let g = match(#"(\d{1,2})/(\d{1,2})(?:/(\d{2}|\d{4}))?"#, t), let mo = int(g[0]), let d = int(g[1]) {
+        // 12/25/2026, 12/25/26 (US order). A bare 12/25 is left to the calculator, which reads it as a division.
+        if let g = match(#"(\d{1,2})/(\d{1,2})/(\d{2}|\d{4})"#, t), let mo = int(g[0]), let d = int(g[1]) {
             var y = int(g[2])
             if let v = y, v < 100 { y = 2000 + v }
             return valid(y, mo, d)
@@ -72,14 +72,13 @@ public struct DateProvider: SearchProvider {
     // MARK: Queries
 
     private enum Query {
-        case until(String), since(String)
+        case date(Written)
         case offset(value: Int, unit: Calendar.Component, past: Bool)
     }
 
     private static func parseQuery(_ query: String) -> Query? {
         let t = query.lowercased().split(separator: " ", omittingEmptySubsequences: true).joined(separator: " ")
-        if let g = match(#"days? since (.+)"#, t), let d = g[0] { return .since(d) }
-        if let g = match(#"days? (?:left )?(?:until|till|to) (.+)"#, t), let d = g[0] { return .until(d) }
+        if let written = parseDate(t) { return .date(written) }
 
         func unit(_ s: String) -> Calendar.Component? {
             switch s.hasSuffix("s") ? String(s.dropLast()) : s {
@@ -134,30 +133,17 @@ public struct DateProvider: SearchProvider {
         let today = calendar.startOfDay(for: now())
 
         switch parsed {
-        case .until(let text), .since(let text):
-            let isUntil: Bool = { if case .until = parsed { true } else { false } }()
-            let lower = text.lowercased()
-            let target: Date?
-            switch lower {
-            case "tomorrow": target = calendar.date(byAdding: .day, value: 1, to: today)
-            case "today": target = today
-            case "yesterday": target = calendar.date(byAdding: .day, value: -1, to: today)
-            default:
-                target = Self.parseDate(text).flatMap { resolve($0, today: today, future: isUntil) }
-            }
-            guard let target else { return [] }
-            let days = calendar.dateComponents([.day], from: today, to: calendar.startOfDay(for: target)).day ?? 0
-            let n = isUntil ? days : -days
-            let title: String
-            switch n {
-            case 0: title = "Today"
-            case 1: title = "1 day"
-            default: title = "\(abs(n)) days"
-            }
+        case .date(let written):
+            // Without a year it is the next one, so `dec 25` is always ahead of you.
+            guard let target = resolve(written, today: today, future: true) else { return [] }
+            let n = calendar.dateComponents([.day], from: today, to: calendar.startOfDay(for: target)).day ?? 0
             let when = format(target, pattern: "EEE, MMM d, yyyy")
-            let sign = n < 0 ? (isUntil ? " ago" : " from now") : ""
-            return [card(id: "date:\(isUntil ? "until" : "since"):\(when)", title: title + sign,
-                         subtitle: (isUntil ? "until " : "since ") + when)]
+            let days = abs(n) == 1 ? "1 day" : "\(abs(n)) days"
+            switch n {
+            case 0: return [card(id: "date:\(when)", title: "Today", subtitle: when)]
+            case 1...: return [card(id: "date:\(when)", title: days, subtitle: "until " + when)]
+            default: return [card(id: "date:\(when)", title: days + " ago", subtitle: when)]
+            }
 
         case .offset(let value, let unit, let past):
             guard let date = calendar.date(byAdding: unit, value: past ? -value : value, to: today) else { return [] }
