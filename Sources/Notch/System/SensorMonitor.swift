@@ -284,6 +284,17 @@ extension SensorMonitor {
         return text
     }
 
+    /// Plain text for the launcher footer, e.g. "Mic · Zoom, Slack" or "Mic · Zoom, Camera".
+    var signalText: String? {
+        var parts: [String] = []
+        if micActive {
+            let apps = micApps.map(\.name).joined(separator: ", ")
+            parts.append(apps.isEmpty ? "Mic in use" : "Mic · " + apps)
+        }
+        if cameraActive { parts.append("Camera") }
+        return parts.isEmpty ? nil : parts.joined(separator: ", ")
+    }
+
     /// Equatable key for driving animations.
     var tintKey: Int { (micActive ? 1 : 0) + (cameraActive ? 2 : 0) }
 }

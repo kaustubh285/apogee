@@ -52,7 +52,7 @@ private let sampleAudio = AudioState(
         let log = Log()
         let vm = SearchViewModel(providers: [audio(log: log)])
         vm.query = "vol"
-        #expect(vm.footerKeys.contains(.init("← →", "Adjust")))
+        #expect(vm.footerKeys.contains(.init("← →", "±5")))
         #expect(vm.adjust(by: 1))
         #expect(log.all == ["vol:67"])
         #expect(vm.adjust(by: -1))

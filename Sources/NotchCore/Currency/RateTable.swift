@@ -71,6 +71,7 @@ public final class RateStore: @unchecked Sendable {
     private let lock = NSLock()
     private var cached: RateTable?
     private var inFlight = false
+    private var failed = false
     private let fileURL: URL?
     private let maxAge: TimeInterval
 
@@ -81,6 +82,12 @@ public final class RateStore: @unchecked Sendable {
             let decoder = JSONDecoder()
             cached = try? decoder.decode(RateTable.self, from: data)
         }
+    }
+
+    /// True when the last refresh attempt failed (offline, timeout). Cleared by the next success.
+    public var lastRefreshFailed: Bool {
+        lock.lock(); defer { lock.unlock() }
+        return failed
     }
 
     public var table: RateTable? {
@@ -125,6 +132,7 @@ public final class RateStore: @unchecked Sendable {
     private func finish(_ fetched: RateTable?) {
         lock.withLock {
             inFlight = false
+            failed = fetched == nil
             if let fetched { cached = fetched }
         }
     }

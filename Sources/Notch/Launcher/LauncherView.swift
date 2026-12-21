@@ -2,20 +2,44 @@ import AppKit
 import NotchCore
 import SwiftUI
 
-/// Drives the fade and scale on open. Closing is instant (the panel just hides).
+/// Drives the open and close motion from the design: open is a 120 ms fade with a scale from 0.97,
+/// close a faster 90 ms fade to 0.99. Reduce Motion swaps every transform for a 60 ms fade.
 @MainActor
 final class LauncherPresentation: ObservableObject {
+    enum Phase { case entering, shown, leaving }
+
+    @Published var phase: Phase = .entering
+    /// Used by the welcome card, which has its own simpler show and hide.
     @Published var isShown = false
     /// Bumped on every open so the field grabs the caret again.
     @Published var focusTick = 0
+    /// The selection highlight slides between rows (70 ms). Held keys skip the slide.
+    @Published var slide = true
+
+    var opacity: Double { phase == .shown ? 1 : 0 }
+    var scale: CGFloat {
+        switch phase { case .entering: 0.97; case .shown: 1; case .leaving: 0.99 }
+    }
+    static var reduceMotion: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+
+    var animation: Animation {
+        if Self.reduceMotion { return .easeOut(duration: 0.06) }
+        return .easeOut(duration: phase == .leaving ? 0.09 : 0.12)
+    }
 }
 
-/// Sizes from the design. The panel height is computed from the results with the same
-/// numbers the view lays out with, so the window and its content always agree.
+/// Sizes from the design. The panel height is computed from the results with the same numbers
+/// the view lays out with, so the window and its content always agree.
 enum LauncherMetrics {
     static let width: CGFloat = 680
     static let fieldHeight: CGFloat = 64
     static let rowHeight: CGFloat = 48
+    static let headerHeight: CGFloat = 30
+    static let cardHeight: CGFloat = 132
+    static let noMatchHeight: CGFloat = 76
+    static let footerHeight: CGFloat = 36
+    static let rowSpacing: CGFloat = 2
+    static let corner: CGFloat = 16
 
     /// Rows with a slider are taller (56) and rows with a button a little (52), as in the design.
     static func rowHeight(for result: SearchResult) -> CGFloat {
@@ -23,12 +47,32 @@ enum LauncherMetrics {
         if result.accessories.contains(where: { if case .pill = $0 { true } else { false } }) { return 52 }
         return rowHeight
     }
-    static let headerHeight: CGFloat = 30
-    static let cardHeight: CGFloat = 132
-    static let noMatchHeight: CGFloat = 76
-    static let footerHeight: CGFloat = 36
-    static let rowSpacing: CGFloat = 2
-    static let corner: CGFloat = 16
+
+    /// One entry in the rows list: a section header or a result row, with its place in the list.
+    struct Item {
+        enum Kind { case header(String), row(Int) }   // Int: index into the results
+        let kind: Kind
+        let y: CGFloat
+        let height: CGFloat
+    }
+
+    /// Where everything in the rows list sits. The list is a column with 2 pt gaps.
+    static func listItems(for results: [SearchResult], noMatches: Bool) -> (items: [Item], height: CGFloat) {
+        var items: [Item] = []
+        var y: CGFloat = noMatches ? noMatchHeight : 0
+        var previous: String?
+        for (index, result) in results.enumerated() where result.style != .card {
+            if let section = result.section, section != previous {
+                items.append(Item(kind: .header(section), y: y, height: headerHeight))
+                y += headerHeight + rowSpacing
+            }
+            previous = result.section
+            let h = rowHeight(for: result)
+            items.append(Item(kind: .row(index), y: y, height: h))
+            y += h + rowSpacing
+        }
+        return (items, items.isEmpty ? 0 : y - rowSpacing)
+    }
 
     static func height(for results: [SearchResult], noMatches: Bool = false) -> CGFloat {
         guard !results.isEmpty else { return fieldHeight + 1 }
@@ -38,20 +82,8 @@ enum LauncherMetrics {
         if !cards.isEmpty {
             total += 10 + CGFloat(cards.count) * cardHeight + CGFloat(cards.count - 1) * 8
         }
-
-        let rows = results.filter { $0.style != .card }
-        if !rows.isEmpty {
-            var items = rows.count
-            var previous: String?
-            for row in rows {
-                if row.section != previous, row.section != nil { items += 1 }
-                previous = row.section
-            }
-            let headers = items - rows.count
-            total += 16 + rows.reduce(CGFloat(0)) { $0 + rowHeight(for: $1) } + CGFloat(headers) * headerHeight
-                + CGFloat(max(0, items - 1)) * rowSpacing
-            if noMatches { total += noMatchHeight }
-        }
+        let list = listItems(for: results, noMatches: noMatches)
+        if !list.items.isEmpty { total += 16 + list.height }
         return total
     }
 }
@@ -59,11 +91,13 @@ enum LauncherMetrics {
 struct LauncherView: View {
     @ObservedObject var model: SearchViewModel
     @ObservedObject var presentation: LauncherPresentation
+    @ObservedObject var sensors: SensorMonitor
     @FocusState private var fieldFocused: Bool
 
-    private var reduceMotion: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+    private var reduceMotion: Bool { LauncherPresentation.reduceMotion }
 
     var body: some View {
+        let height = LauncherMetrics.height(for: model.results, noMatches: model.hasNoMatches)
         VStack(spacing: 0) {
             field
             Rectangle().fill(LauncherTheme.hairline).frame(height: 1)
@@ -86,21 +120,24 @@ struct LauncherView: View {
                 footer
             }
         }
-        .frame(width: LauncherMetrics.width,
-               height: LauncherMetrics.height(for: model.results, noMatches: model.hasNoMatches),
-               alignment: .top)
-        .background(VisualEffect())
+        .frame(width: LauncherMetrics.width, height: height, alignment: .top)
+        // Results change: the panel height eases to fit (100 ms); rows swap in place.
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.1), value: height)
+        .background(
+            ZStack {
+                VisualEffect()
+                LauncherTheme.panelFill
+            }
+        )
         .clipShape(RoundedRectangle(cornerRadius: LauncherMetrics.corner, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: LauncherMetrics.corner, style: .continuous)
                 .strokeBorder(LauncherTheme.border, lineWidth: 1)
         )
         .foregroundStyle(LauncherTheme.text)
-        .opacity(presentation.isShown ? 1 : 0)
-        // Grows out of its top edge, like the notch unfolding. Reduce Motion: a 60 ms fade only.
-        .scaleEffect(x: presentation.isShown || reduceMotion ? 1 : 0.8,
-                     y: presentation.isShown || reduceMotion ? 1 : 0.7, anchor: .top)
-        .animation(.easeOut(duration: reduceMotion ? 0.06 : 0.14), value: presentation.isShown)
+        .opacity(presentation.opacity)
+        .scaleEffect(reduceMotion ? 1 : presentation.scale, anchor: .top)
+        .animation(presentation.animation, value: presentation.phase)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .onChange(of: presentation.focusTick) { _, _ in fieldFocused = true }
         .onAppear { fieldFocused = true }
@@ -130,21 +167,36 @@ struct LauncherView: View {
     }
 
     private var resultList: some View {
-        let rows = Array(model.results.enumerated()).filter { $0.element.style != .card }
-        return VStack(spacing: LauncherMetrics.rowSpacing) {
-            if model.hasNoMatches {
-                NoMatchesNotice(query: model.query)
+        let layout = LauncherMetrics.listItems(for: model.results, noMatches: model.hasNoMatches)
+        let selected = layout.items.first { if case .row(let i) = $0.kind { i == model.selection } else { false } }
+        let armedSelected = model.armedID != nil && model.armedID == model.selectedResult?.id
+        return ZStack(alignment: .topLeading) {
+            // One highlight that slides to the selected row, instead of each row painting its own.
+            if let selected {
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(LauncherTheme.rowSelected)
+                    .frame(height: selected.height)
+                    .offset(y: selected.y)
+                    .opacity(armedSelected ? 0 : 1)
+                    .animation(presentation.slide && !reduceMotion ? .easeOut(duration: 0.07) : nil, value: selected.y)
             }
-            ForEach(Array(rows.enumerated()), id: \.element.element.id) { position, entry in
-                let (index, result) = entry
-                if let section = result.section, position == 0 || rows[position - 1].element.section != section {
-                    SectionHeader(title: section)
+            VStack(spacing: LauncherMetrics.rowSpacing) {
+                if model.hasNoMatches {
+                    NoMatchesNotice(query: model.query)
                 }
-                ResultRow(result: result, selected: index == model.selection,
-                          armed: model.armedID == result.id,
-                          onSlider: { model.refresh(keepSelection: true) })
-                    .onHover { if $0 { model.select(index) } }
-                    .onTapGesture { model.select(index); model.runPrimary() }
+                ForEach(Array(layout.items.enumerated()), id: \.offset) { _, item in
+                    switch item.kind {
+                    case .header(let title):
+                        SectionHeader(title: title)
+                    case .row(let index):
+                        let result = model.results[index]
+                        ResultRow(result: result, selected: index == model.selection,
+                                  armed: model.armedID == result.id,
+                                  onSlider: { model.refresh(keepSelection: true) })
+                            .onHover { if $0 { presentation.slide = true; model.select(index) } }
+                            .onTapGesture { model.select(index); model.runPrimary() }
+                    }
+                }
             }
         }
         .padding(8)
@@ -162,6 +214,16 @@ struct LauncherView: View {
                     }
                 }
                 Spacer()
+                // A live signal, as in the design: a glowing dot and who is using the mic or camera.
+                if let signal = sensors.signalText, let palette = sensors.palette {
+                    HStack(spacing: 6) {
+                        Circle()
+                            .fill(palette.accent)
+                            .frame(width: 7, height: 7)
+                            .shadow(color: palette.accent.opacity(0.9), radius: 4)
+                        Text(verbatim: signal).lineLimit(1)
+                    }
+                }
             }
             .font(.system(size: 11))
             .foregroundStyle(LauncherTheme.text2)
@@ -188,7 +250,7 @@ private struct QuickAnswerCard: View {
                         .foregroundStyle(LauncherTheme.text2)
                 }
                 Text(result.title)
-                    .font(.system(size: 48, weight: .light))
+                    .font(.system(size: 48, weight: .light).monospacedDigit())
                     .tracking(-0.96)
                     .lineLimit(1)
                     .minimumScaleFactor(0.5)
@@ -203,6 +265,7 @@ private struct QuickAnswerCard: View {
             Spacer(minLength: 8)
             VStack(alignment: .trailing, spacing: 8) {
                 if !result.primary.title.isEmpty {
+                    // The chip crossfades to the accent with a check (100 ms), then the panel closes.
                     Text(copied ? "✓ Copied" : "↵ \(result.primary.title)")
                         .font(.system(size: 12, weight: .medium))
                         .padding(.horizontal, 12)
@@ -249,7 +312,7 @@ private struct NoMatchesNotice: View {
 
     var body: some View {
         VStack(spacing: 4) {
-            Text("No matches for “\(query.trimmingCharacters(in: .whitespaces))”")
+            Text("No apps match “\(query.trimmingCharacters(in: .whitespaces))”")
                 .font(.system(size: 14, weight: .medium))
                 .lineLimit(1)
             Text("Try fewer letters, or search the web")
@@ -301,7 +364,7 @@ private struct ResultRow: View {
         .padding(.horizontal, 12)
         .frame(height: LauncherMetrics.rowHeight(for: result))
         .background(RoundedRectangle(cornerRadius: 10, style: .continuous)
-            .fill(armed ? Color.red.opacity(0.16) : (selected ? LauncherTheme.rowSelected : .clear)))
+            .fill(armed ? Color.red.opacity(0.16) : .clear))
         .contentShape(Rectangle())
     }
 }
@@ -322,7 +385,7 @@ private struct AccessoryView: View {
         case .battery(let fraction, let text):
             HStack(spacing: 6) {
                 BatteryGlyph(fraction: fraction)
-                Text(text).font(.system(size: 12))
+                Text(text).font(.system(size: 12).monospacedDigit())
             }
             .foregroundStyle(LauncherTheme.text2)
         case .pill(let title, let prominent):
@@ -405,7 +468,7 @@ private struct ResultIcon: View {
             RoundedRectangle(cornerRadius: 8, style: .continuous)
                 .fill(LauncherTheme.chip)
                 .overlay(Image(systemName: name)
-                    .font(.system(size: 15, weight: .medium))
+                    .font(.system(size: 17, weight: .medium))
                     .foregroundStyle(LauncherTheme.text))
         case .file(let path):
             Image(nsImage: IconCache.icon(forFile: path))

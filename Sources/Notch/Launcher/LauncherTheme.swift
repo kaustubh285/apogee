@@ -24,6 +24,9 @@ enum LauncherTheme {
     static let chip = dynamic(dark: white(0.12), light: black(0.07))
     static let card = dynamic(dark: white(0.07), light: black(0.045))
     static let border = dynamic(dark: white(0.13), light: black(0.10))
+    /// The panel's ink: 74% near-black (78% near-white in light), over a system blur. Dense, not glassy.
+    static let panelFill = dynamic(dark: NSColor(srgbRed: 30 / 255, green: 30 / 255, blue: 34 / 255, alpha: 0.74),
+                                   light: NSColor(srgbRed: 250 / 255, green: 250 / 255, blue: 252 / 255, alpha: 0.78))
     /// Text on top of the accent color (the "✓ Copied" chip).
     static let onAccent = Color(red: 0.043, green: 0.071, blue: 0.125)
     static let accent = Color.accentColor

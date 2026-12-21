@@ -183,6 +183,7 @@ public struct AudioCommandsProvider: SearchProvider {
                 primary: SearchAction(device.isBusy ? "" : verb, confirmation: device.isConnected ? "Disconnecting \(device.name)…" : "Connecting to \(device.name)…") {
                     if !device.isBusy { toggle(device.id) }
                 },
+                section: "Bluetooth",
                 accessories: accessories
             )
         }

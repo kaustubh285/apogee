@@ -87,7 +87,7 @@ public final class SearchViewModel: ObservableObject {
         }
         var keys: [KeyHint] = []
         if results.count > 1 { keys.append(KeyHint("↑↓", "Navigate")) }
-        if result.slider != nil { keys.append(KeyHint("← →", "Adjust")) }
+        if result.slider != nil { keys.append(KeyHint("← →", "±5")) }
         if !result.primary.title.isEmpty { keys.append(KeyHint("↵", result.primary.title)) }
         if let secondary = result.secondary { keys.append(KeyHint("⌘↵", secondary.title)) }
         if let alternate = result.alternate { keys.append(KeyHint("⌥↵", alternate.title)) }

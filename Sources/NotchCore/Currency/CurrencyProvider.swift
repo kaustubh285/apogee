@@ -5,12 +5,16 @@ public struct CurrencyProvider: SearchProvider {
     private let rates: @Sendable () -> RateTable?
     private let settings: @Sendable () -> Settings
     private let copy: @MainActor @Sendable (String) -> Void
+    private let isOffline: @Sendable () -> Bool
 
+    /// `isOffline` is true when the last attempt to refresh the rates failed, so the card can say it is using cached ones.
     public init(rates: @escaping @Sendable () -> RateTable?,
                 settings: @escaping @Sendable () -> Settings,
+                isOffline: @escaping @Sendable () -> Bool = { false },
                 copy: @escaping @MainActor @Sendable (String) -> Void) {
         self.rates = rates
         self.settings = settings
+        self.isOffline = isOffline
         self.copy = copy
     }
 
@@ -76,19 +80,19 @@ public struct CurrencyProvider: SearchProvider {
               let unit = table.rate(from: parsed.from, to: to) else { return [] }
 
         let copy = copy
-        let plain = NumberFormat.plainMoney(value)
         let big = Self.display(value, code: to)
         let old = Date().timeIntervalSince(table.asOf) > 3 * 86_400
         let date = Self.dateFormatter.string(from: table.asOf)
+        let note = isOffline() ? "Cached rates from \(date) · offline" : (old ? "Old rates from \(date)" : "Rates as of \(date)")
         return [SearchResult(
             id: "currency:\(parsed.amount):\(parsed.from):\(to)",
             title: big,
             subtitle: "\(NumberFormat.display(parsed.amount)) \(parsed.from)  ·  1 \(parsed.from) = \(NumberFormat.display(roundedRate(unit))) \(to)",
             icon: .symbol("dollarsign.arrow.circlepath"),
-            primary: SearchAction("Copy", confirmation: "Copied \(plain)", keepsQuery: true) { copy(plain) },
+            primary: SearchAction("Copy", confirmation: "Copied \(big)", keepsQuery: true) { copy(big) },
             style: .card,
             label: "CURRENCY",
-            footnote: old ? "Old rates from \(date)" : "Rates as of \(date)"
+            footnote: note
         )]
     }
 

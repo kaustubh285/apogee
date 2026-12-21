@@ -28,11 +28,11 @@ final class LauncherController {
 
     var isOpen: Bool { panel.isVisible }
 
-    init(providers: [any SearchProvider]) {
+    init(providers: [any SearchProvider], sensors: SensorMonitor) {
         model = SearchViewModel(providers: providers)
         model.onDismiss = { [weak self] in self?.close() }
 
-        let host = NSHostingView(rootView: LauncherView(model: model, presentation: presentation))
+        let host = NSHostingView(rootView: LauncherView(model: model, presentation: presentation, sensors: sensors))
         host.sizingOptions = []
         panel.contentView = host
 
@@ -55,7 +55,8 @@ final class LauncherController {
     }
 
     func open() {
-        guard !isOpen else { return }
+        guard !isOpen || closing != nil else { return }
+        finishClose()   // a reopen during the 90 ms fade starts clean
         onWillOpen?()
         previousApp = NSWorkspace.shared.frontmostApplication
         model.reset()
@@ -69,23 +70,35 @@ final class LauncherController {
         let top = screen.frame.maxY - screen.frame.height * 0.2
         panel.setFrame(NSRect(x: screen.frame.midX - width / 2, y: top - height, width: width, height: height), display: false)
 
-        presentation.isShown = false
+        presentation.phase = .entering
         panel.makeKeyAndOrderFront(nil)
         presentation.focusTick += 1
-        DispatchQueue.main.async { [presentation] in presentation.isShown = true }
+        DispatchQueue.main.async { [presentation] in presentation.phase = .shown }
         installMonitors()
         if recalled != nil { selectFieldText() }
     }
 
     func close() {
-        guard isOpen else { return }
+        guard isOpen, closing == nil else { return }
         removeMonitors()
         // Keep the query unless an action that finished the task (an app launch) ran.
         if model.queryShouldSurvive { memory.remember(model.query) } else { memory.forget() }
-        presentation.isShown = false
+        // Close is a faster fade than open (90 ms), so it never feels stuck.
+        presentation.phase = .leaving
+        let work = DispatchWorkItem { [weak self] in self?.finishClose() }
+        closing = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + (LauncherPresentation.reduceMotion ? 0.06 : 0.09), execute: work)
+        onDidClose?()
+    }
+
+    private var closing: DispatchWorkItem?
+
+    private func finishClose() {
+        guard let work = closing else { return }
+        work.cancel()
+        closing = nil
         panel.orderOut(nil)
         model.reset()
-        onDidClose?()
     }
 
     /// SwiftUI hands the field focus a moment after the panel appears; select once it has.

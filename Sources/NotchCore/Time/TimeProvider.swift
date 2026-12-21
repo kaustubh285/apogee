@@ -49,11 +49,11 @@ public struct TimeProvider: SearchProvider {
         let t = date.timeIntervalSince1970
         let dayDiff = Int(floor((t + Double(zone.secondsFromGMT(for: date))) / secondsPerDay)
                           - floor((t + Double(home.secondsFromGMT(for: date))) / secondsPerDay))
-        let dayWord = switch dayDiff { case 0: "Today"; case 1: "Tomorrow"; case -1: "Yesterday"; default: "" }
+        let dayWord = switch dayDiff { case 0: "today"; case 1: "tomorrow"; case -1: "yesterday"; default: "" }
 
         let gap = zone.secondsFromGMT(for: date) - home.secondsFromGMT(for: date)
         let isHome = zone.identifier == home.identifier && city.label == homeName
-        let when = dayWord.isEmpty ? day : "\(dayWord), \(day)"
+        let when = dayWord.isEmpty ? day : "\(dayWord.capitalized), \(day)"
         let gapText = isHome ? nil : Self.describe(gap: gap, home: homeName)
 
         let copy = copy
@@ -75,12 +75,13 @@ public struct TimeProvider: SearchProvider {
         )
     }
 
+    /// "+9 h from London", "−5 h from London", "+5 h 30 m from London", as in the design.
     static func describe(gap seconds: Int, home: String) -> String {
         if seconds == 0 { return "same time as \(home)" }
         let a = abs(seconds)
         let h = a / 3600, m = (a % 3600) / 60
-        let amount = m == 0 ? "\(h)h" : (h == 0 ? "\(m)m" : "\(h)h \(m)m")
-        return "\(amount) \(seconds > 0 ? "ahead of" : "behind") \(home)"
+        let amount = m == 0 ? "\(h) h" : (h == 0 ? "\(m) m" : "\(h) h \(m) m")
+        return "\(seconds > 0 ? "+" : "−")\(amount) from \(home)"
     }
 
     private static func format(_ pattern: String, _ zone: TimeZone, _ date: Date) -> String {

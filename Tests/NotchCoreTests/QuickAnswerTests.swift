@@ -105,10 +105,15 @@ private let sampleRates = RateTable(
         #expect(provider().results(for: "100 gbp").isEmpty)   // already home
     }
 
-    @Test func copiesPlainAmount() {
+    @Test func copiesWhatTheCardShows() {
         let clip = Clipboard()
         provider(clip: clip).results(for: "10000 usd to inr")[0].primary.run()
-        #expect(clip.text == "900000.00")
+        #expect(clip.text == "₹900,000.00")
+    }
+
+    @Test func offlineSaysSoOnTheCard() {
+        let p = CurrencyProvider(rates: { sampleRates }, settings: { Settings() }, isOffline: { true }, copy: { _ in })
+        #expect(p.results(for: "100 usd to gbp")[0].footnote == "Cached rates from Dec 21, 2026 · offline")
     }
 
     @Test func unknownCodeAndOfflineStates() {
@@ -140,6 +145,7 @@ private let sampleRates = RateTable(
         #expect(await store.refreshIfNeeded(now: t0.addingTimeInterval(3600), fetch: fetch) == false)
         #expect(await store.refreshIfNeeded(now: t0.addingTimeInterval(25 * 3600), fetch: fetch))
         #expect(counter.value == 2)
+        #expect(!store.lastRefreshFailed)
     }
 
     @Test func refreshesEarlyWhenProviderPublishedNewRates() async {
@@ -162,6 +168,7 @@ private let sampleRates = RateTable(
         #expect(reopened.table?.rate("GBP") == 0.8)
         let ok = await reopened.refreshIfNeeded(now: t0.addingTimeInterval(48 * 3600)) { throw URLError(.notConnectedToInternet) }
         #expect(ok == false)
+        #expect(reopened.lastRefreshFailed)              // so the card can say "offline"
         #expect(reopened.table?.rate("GBP") == 0.8)   // old rates kept
     }
 }
@@ -194,21 +201,21 @@ private final class Counter: @unchecked Sendable {
         let r = provider().results(for: "time tokyo")[0]
         #expect(r.title == "9:00 PM")
         #expect(r.label == "TIME · TOKYO")
-        #expect(r.subtitle == "9h ahead of London  ·  Today")
+        #expect(r.subtitle == "+9 h from London  ·  today")
         #expect(r.footnote == "Mon, Dec 21, 12:00 PM for you")
         #expect(r.style == .card)
     }
 
     @Test func dayOffsetAndBehind() {
         let late = noon.addingTimeInterval(8 * 3600) // 20:00 UTC
-        #expect(provider(now: late).results(for: "time tokyo")[0].subtitle?.contains("Tomorrow") == true)
-        #expect(provider().results(for: "time new york")[0].subtitle?.hasPrefix("5h behind London") == true)
+        #expect(provider(now: late).results(for: "time tokyo")[0].subtitle?.contains("tomorrow") == true)
+        #expect(provider().results(for: "time new york")[0].subtitle?.hasPrefix("−5 h from London") == true)
     }
 
     @Test func halfHourZones() {
         let r = provider().results(for: "time mumbai")[0]
         #expect(r.title == "5:30 PM")
-        #expect(r.subtitle?.hasPrefix("5h 30m ahead of London") == true)
+        #expect(r.subtitle?.hasPrefix("+5 h 30 m from London") == true)
     }
 
     @Test func daylightSavingIsAutomatic() {
@@ -222,7 +229,7 @@ private final class Counter: @unchecked Sendable {
         #expect(r.count == 2)
         #expect(r.allSatisfy { $0.style == .row })
         #expect(r[1].title == "4:00 AM")
-        #expect(r[0].subtitle == "Tokyo · Today, Mon, Dec 21 · 9h ahead of London")
+        #expect(r[0].subtitle == "Tokyo · Today, Mon, Dec 21 · +9 h from London")
     }
 
     @Test func aliasesAndPrefixes() {
