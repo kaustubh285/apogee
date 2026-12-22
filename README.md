@@ -111,7 +111,7 @@ Feature names for `disabledFeatures`: `apps`, `snippets`, `quicklinks`, `audio`,
 
 - **Closed:** a black pill matching the physical notch. While the microphone or camera is in use it widens slightly (a 22 pt wing each side, since pixels behind the physical cutout don't exist) and shows tiny glowing dots in the right wing, where macOS puts its own indicator: amber for the mic, mint for the camera. The menu bar icon mirrors them.
 - **Glance (hover):** one header line (who is using the mic or camera, otherwise the date; battery on the right) and one row of CPU, memory and network. While live, a faint wash of the signal color fades down from the top. It springs open and closed.
-- Colors are picked in OKLCH so mic and camera have the same perceived lightness, with low chroma for a black surface (`SensorPalette` in `SensorMonitor.swift`).
+- The signal colors are the design's: amber `#F2B24A` for the mic, mint `#5FE0B5` for the camera (`SensorPalette` in `SensorMonitor.swift`).
 - Mic attribution uses Core Audio process objects (macOS 14.2+). Helper processes are mapped to their parent app, and Siri's always-on listening is ignored. The camera shows "Camera in use" without an app name: macOS has no public API for that, and the app doesn't guess.
 - The sensor glow is event-driven through Core Audio and CoreMediaIO property listeners, with no polling. System readouts are sampled only while the glance or the launcher is on screen, and every timer is off otherwise.
 

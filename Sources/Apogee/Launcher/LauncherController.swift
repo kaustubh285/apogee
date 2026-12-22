@@ -159,8 +159,9 @@ final class LauncherController {
         let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
         switch event.keyCode {
         case 53: close(); return true                                   // Esc
-        case 125: model.moveDown(); return true                         // ↓
-        case 126: model.moveUp(); return true                           // ↑
+        // A held key skips the highlight's 70 ms slide, so scrolling a long list keeps up.
+        case 125: presentation.slide = !event.isARepeat; model.moveDown(); return true   // ↓
+        case 126: presentation.slide = !event.isARepeat; model.moveUp(); return true     // ↑
         case 123: return model.adjust(by: -1)                           // ← (only on a slider row)
         case 124: return model.adjust(by: 1)                            // →
         case 36, 76:                                                    // Return, Enter

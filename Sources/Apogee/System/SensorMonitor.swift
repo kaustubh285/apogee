@@ -259,18 +259,17 @@ final class SensorMonitor: ObservableObject {
 
 import SwiftUI
 
-/// Mic = amber, camera = green: the meaning macOS, iOS and the Dynamic Island already teach.
-/// The tones are picked in OKLCH so both have the same perceived lightness, with chroma kept
-/// low for a black surface (the raw system orange/green are too loud on black).
+/// Mic = amber, camera = mint: the meaning macOS, iOS and the Dynamic Island already teach.
+/// The two tones are the ones in the design (System board, Signals), kept soft for a black surface.
 struct SensorPalette: Equatable {
-    /// Dots and the glance wash. OKLCH L 0.80, C 0.135.
+    /// Dots, the glance wash and the launcher footer signal.
     let accent: Color
 
     static let mic = SensorPalette(
-        accent: Color(red: 0.967, green: 0.675, blue: 0.331) // #F7AC54, oklch(0.80 0.135 68)
+        accent: Color(red: 242 / 255, green: 178 / 255, blue: 74 / 255) // #F2B24A
     )
     static let camera = SensorPalette(
-        accent: Color(red: 0.406, green: 0.846, blue: 0.612) // #68D89C, oklch(0.80 0.135 158)
+        accent: Color(red: 95 / 255, green: 224 / 255, blue: 181 / 255) // #5FE0B5
     )
 }
 
