@@ -62,6 +62,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             remove: { trigger in snippetStore.remove(trigger) },
             clipboard: { NSPasteboard.general.string(forType: .string) }
         )
+        let panes = SystemPanesProvider(open: { url in NSWorkspace.shared.open(url) })
         let linkStore = services.links
         let links = LinksProvider(
             links: { linkStore.all },
@@ -79,7 +80,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let systemCommands = snapshot.provider()
 
         // Providers in resolution order: settings command, snippets, quicklinks, commands, math, units, dates,
-        // currency, time, apps, web last. Each can be switched off in Settings.
+        // currency, time, apps, System Settings panes, web last. Each can be switched off in Settings.
         let prefs = services.prefs
         let current: @Sendable () -> Settings = { settings.current }
         func gate(_ feature: Feature, _ provider: any SearchProvider) -> any SearchProvider {
@@ -89,7 +90,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let launcher = LauncherController(
             providers: [settingsCommand, gate(.snippets, snippets), gate(.quicklinks, links), gate(.audio, audioCommands),
                         gate(.system, systemCommands), gate(.math, math), gate(.units, units), gate(.dates, dates),
-                        gate(.currency, currency), gate(.time, time), gate(.apps, apps), gate(.web, web)],
+                        gate(.currency, currency), gate(.time, time), gate(.apps, apps), gate(.systemPanes, panes), gate(.web, web)],
             sensors: services.sensorMonitor, monitor: services.systemMonitor, prefs: prefs)
 
         // Live data under an open panel: headphones connecting, volume changing, processes loading.

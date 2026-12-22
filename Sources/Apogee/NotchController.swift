@@ -80,6 +80,10 @@ final class NotchController {
     func setGlanceEnabled(_ on: Bool) {
         glanceEnabled = on
         if !on { close() }
+        guard panel.isVisible else { return }
+        monitors.forEach(NSEvent.removeMonitor)
+        monitors.removeAll()
+        installMonitors()
     }
 
     /// The closed pill swells once and settles (first-run card).
@@ -117,6 +121,18 @@ final class NotchController {
     // MARK: Mouse
 
     private func installMonitors() {
+        // Glance off: no mouse tracking at all. The panel lets every click through, and one global monitor
+        // for mouse-down (clicks only, no movement) opens the launcher when the notch itself is clicked.
+        guard glanceEnabled else {
+            panel.ignoresMouseEvents = true
+            if let m = NSEvent.addGlobalMonitorForEvents(matching: .leftMouseDown, handler: { [weak self] _ in
+                MainActor.assumeIsolated {
+                    guard let self, self.closedHotRect.contains(NSEvent.mouseLocation) else { return }
+                    self.onActivate?()
+                }
+            }) { monitors.append(m) }
+            return
+        }
         let mouseEvents: NSEvent.EventTypeMask = [.mouseMoved, .leftMouseDragged]
 
         // Global monitors see events going to other apps. Mouse events need no

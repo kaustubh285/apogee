@@ -317,3 +317,60 @@ private func system(log: Log = Log(), outcome: TerminateOutcome = .sent) -> Syst
         #expect(mode(url) == 0o600)
     }
 }
+
+@Suite struct SystemPanesTests {
+    private func titles(_ q: String) -> [String] {
+        SystemPanesProvider(open: { _ in }).results(for: q).map(\.title)
+    }
+
+    @Test func findsPanesByNameAndKeyword() {
+        #expect(titles("wifi").first == "Wi-Fi")
+        #expect(titles("sound").first == "Sound")
+        #expect(titles("dock").first == "Desktop & Dock")
+        #expect(titles("mic").contains("Privacy: Microphone"))
+        #expect(titles("dark mode").first == "Appearance")
+        #expect(titles("batt").first == "Battery")
+        #expect(titles("login").contains("Login Items"))
+    }
+
+    @Test func staysQuietOtherwise() {
+        #expect(titles("").isEmpty)
+        #expect(titles("s").isEmpty)                       // one letter is too loose
+        #expect(titles("zzzz").isEmpty)
+        #expect(titles("xqk").isEmpty)                     // no scattered-letter matches
+        #expect(titles("so").count <= 4)
+    }
+
+    @Test func opensTheDeepLink() async {
+        final class Box: @unchecked Sendable { var url: URL? }
+        let box = Box()
+        let p = SystemPanesProvider(open: { box.url = $0 })
+        await p.results(for: "bluetooth")[0].primary.run()
+        #expect(box.url?.absoluteString == "x-apple.systempreferences:com.apple.BluetoothSettings")
+    }
+
+    @Test func everyPaneIsUnique() {
+        let links = SystemPanesProvider.panes.map(\.link)
+        #expect(Set(links).count == links.count)
+    }
+}
+
+@Suite struct HardeningTests {
+    @Test func coreProcessesCannotBeQuit() {
+        #expect(SystemCommandsProvider.isProtected(name: "launchd", pid: 1))
+        #expect(SystemCommandsProvider.isProtected(name: "WindowServer", pid: 150))
+        #expect(!SystemCommandsProvider.isProtected(name: "node", pid: 4242))
+    }
+
+    @Test func absurdRatesAreIgnored() {
+        let old = RateTable(base: "USD", rates: ["GBP": 0.8, "EUR": 0.9], asOf: Date(), fetchedAt: Date())
+        let bad = RateTable(base: "USD", rates: ["GBP": 8.0, "EUR": -1, "INR": 90, "JPY": .nan], asOf: Date(), fetchedAt: Date())
+        let clean = bad.sanitized(against: old)
+        #expect(clean?.rates["GBP"] == 0.8)       // jumped 10x: keeps the saved one
+        #expect(clean?.rates["EUR"] == nil)       // negative: dropped
+        #expect(clean?.rates["JPY"] == nil)       // not a number: dropped
+        #expect(clean?.rates["INR"] == 90)        // new codes pass
+        #expect(RateTable(base: "USD", rates: ["X": 0], asOf: Date(), fetchedAt: Date()).sanitized(against: nil) == nil)
+        #expect(RateTable(base: "EUR", rates: ["GBP": 0.8], asOf: Date(), fetchedAt: Date()).sanitized(against: old) == nil)
+    }
+}

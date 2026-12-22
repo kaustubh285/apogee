@@ -49,6 +49,25 @@ public struct RateTable: Codable, Equatable, Sendable {
     }
 }
 
+extension RateTable {
+    /// Guards against a bad response (a glitch, or something in the way of the connection): rates must be positive numbers,
+    /// and a rate that jumped by more than half overnight is ignored in favor of the one already saved.
+    /// Returns nil when nothing usable is left.
+    func sanitized(against old: RateTable?) -> RateTable? {
+        guard base == (old?.base ?? base) else { return nil }
+        var good: [String: Double] = [:]
+        for (code, rate) in rates where rate.isFinite && rate > 0 {
+            if let previous = old?.rates[code], previous > 0, rate / previous > 1.5 || rate / previous < 0.5 {
+                good[code] = previous
+            } else {
+                good[code] = rate
+            }
+        }
+        guard !good.isEmpty else { return nil }
+        return RateTable(base: base, rates: good, asOf: asOf, fetchedAt: fetchedAt, nextUpdate: nextUpdate)
+    }
+}
+
 public typealias RateFetcher = @Sendable () async throws -> RateTable
 
 public enum ExchangeRateAPI {
@@ -100,7 +119,7 @@ public final class RateStore: @unchecked Sendable {
     @discardableResult
     public func refreshIfNeeded(now: Date = Date(), fetch: RateFetcher = { try await ExchangeRateAPI.fetch() }) async -> Bool {
         guard begin(now: now) else { return false }
-        let fetched = try? await fetch()
+        let fetched = (try? await fetch())?.sanitized(against: table)
         finish(fetched)
 
         guard let fetched else { return false }

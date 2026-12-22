@@ -36,7 +36,7 @@ On the first launch the notch pulses once and a small card appears (⌥Space, Ho
 
 ## Launcher
 
-⌥Space opens a centered panel on the screen the cursor is on. ↑↓ move, ↵ runs, ⌘↵ runs the secondary action (reveal in Finder), ⌥↵ the alternate (paste a snippet), Esc, a click elsewhere or ⌥Space again closes. A footer shows the keys for the selected row. Results are, in order: snippets, quicklinks, commands, math, units, dates, currency, time, apps, and a web search when nothing matched.
+⌥Space opens a centered panel on the screen the cursor is on. ↑↓ move, ↵ runs, ⌘↵ runs the secondary action (reveal in Finder), ⌥↵ the alternate (paste a snippet), Esc, a click elsewhere or ⌥Space again closes. A footer shows the keys for the selected row. Results are, in order: snippets, quicklinks, commands, math, units, dates, currency, time, apps, System Settings panes, and a web search when nothing matched.
 
 **Apps.** Type a few letters, ↵ opens. Matching is prefix, then word starts (`vsc`), then subsequence, ranked by launch count. The empty query shows the 8 most-launched apps. The app list is rebuilt in the background each time the panel opens. Launch counts (not queries) are kept in `~/Library/Application Support/Apogee/launch-counts.json`.
 
@@ -70,6 +70,8 @@ Currency rates come from [ExchangeRate-API](https://www.exchangerate-api.com)'s 
 - The process and port lists come from `ps` and `lsof`, loaded in the background when you type the command, so rows fill in a moment later.
 - `notes` and `system` are deliberately not commands, so they still launch the Notes and System Settings apps.
 
+**System Settings.** Type the name of a pane, or a word for it, and ↵ opens it directly: `wifi`, `bluetooth`, `sound`, `dock`, `battery`, `dark mode`, `login items`, `update`, `storage`, `keyboard`, and the privacy lists (`microphone`, `camera`, `accessibility`, `screen recording`, `full disk`). Matching is on word starts only, and at least two letters, so it stays out of the way of app names. Apps rank first. These use `x-apple.systempreferences:` links, which macOS can change between versions; a link it does not know just opens System Settings. `system settings` itself still launches the app.
+
 **Snippets.** `~/Library/Application Support/Apogee/snippets.json` maps a trigger to text (created with two examples on first run, re-read each time the panel opens). Typing an exact trigger, such as `kdw`, shows the snippet: ↵ copies it, ⌥↵ pastes it into the app you came from. `{date}` and `{time}` expand when you use it. Triggers match exactly and win over apps, so keep them short and unlike app names, or prefix them (`;kdw`).
 
 - `snip add kdw https://your-link` adds one. Copy something and type `snip add kdw` to use the clipboard, which is read only when you press ↵.
@@ -87,10 +89,10 @@ Currency rates come from [ExchangeRate-API](https://www.exchangerate-api.com)'s 
 Open them from the menu bar icon (Settings…, ⌘,) or by typing `prefs` (or `apogee`) in the launcher. Every change is saved the moment you make it and takes effect at once.
 
 - **General:** launch at login, the shortcut (⌥Space, ⌃Space, ⌥⌘Space or ⌃⌥Space; ⌘Space is Spotlight's, and you are told if another app already owns your pick), and how long the last search is remembered (off, 30 s, 90 s, 5 min).
-- **What the launcher searches:** a switch for each source: apps, snippets, quicklinks, audio and Bluetooth, system info and ports, calculator, units, dates, currency, time zones and web search. A switched-off source stays quiet; its data is kept.
+- **What the launcher searches:** a switch for each source: apps, snippets, quicklinks, audio and Bluetooth, system info and ports, System Settings panes, calculator, units, dates, currency, time zones and web search. A switched-off source stays quiet; its data is kept.
 - **Answers:** home currency, home time zone, whether to download exchange rates, and the web search engine (Google, DuckDuckGo, Bing, Brave, Kagi or your own address with `%s`).
 - **In the launcher:** the date and battery in the empty field, and CPU and memory in the footer.
-- **Notch:** show the notch at all, glance on hover, and whether to watch for the mic and camera (off: Apogee stops checking, and the dots, menu bar icon and footer signal go quiet).
+- **Notch:** show the notch at all, glance on hover (off: no mouse tracking at all, only a click on the notch is noticed), and whether to watch for the mic and camera (off: Apogee stops checking, and the dots, menu bar icon and footer signal go quiet).
 - **Your data:** buttons to open the data folder and to edit snippets and quicklinks.
 
 It is all one plain file, `~/Library/Application Support/Apogee/settings.json`, which you can also edit by hand (it is re-read each time the launcher opens, and the Settings window when it opens). A shortcut changed by hand needs a relaunch.
@@ -103,7 +105,7 @@ It is all one plain file, `~/Library/Application Support/Apogee/settings.json`, 
   "micCameraIndicators": true, "downloadRates": true }
 ```
 
-Feature names for `disabledFeatures`: `apps`, `snippets`, `quicklinks`, `audio`, `system`, `math`, `units`, `dates`, `currency`, `time`, `web`.
+Feature names for `disabledFeatures`: `apps`, `snippets`, `quicklinks`, `audio`, `system`, `systemPanes`, `math`, `units`, `dates`, `currency`, `time`, `web`.
 
 ## The notch
 
@@ -115,13 +117,13 @@ Feature names for `disabledFeatures`: `apps`, `snippets`, `quicklinks`, `audio`,
 
 ## Privacy and security
 
-No private APIs, no global keystroke monitoring (the hotkey uses Carbon, which needs no Accessibility permission), no accounts, analytics or telemetry. The only network request is the daily exchange-rate download over HTTPS, which you can switch off in Settings.
+No private APIs, no global keystroke monitoring (the hotkey uses Carbon, which needs no Accessibility permission), no accounts, analytics or telemetry. The only network request is the daily exchange-rate download over HTTPS, which you can switch off in Settings. Downloaded rates are sanity-checked: non-positive values are dropped, and a rate that jumped more than 50% overnight keeps the saved value.
 
 - **Clipboard:** read only when you press ↵ on a snippet add. Snippet text is copied marked as concealed, so clipboard managers that honor the convention skip it, and after ⌥↵ pastes it your previous clipboard comes back (unless you copied something else meanwhile).
 - **Files:** everything is plain files in `~/Library/Application Support/Apogee/`, readable only by you (folder `0700`, files `0600`, re-applied on every launch and write). Keep secrets out of snippets: the files are not encrypted.
 - **What gets opened:** quicklinks and the web search address open only `http` and `https` addresses, checked again each time you press ↵, so a hand-edited file cannot open local files or launch other apps.
 - **Permissions:** Bluetooth (for `bt`, asked on first use) and Accessibility (only for ⌥↵ paste, asked once; without it the text is just copied). Nothing else: no Screen Recording, Input Monitoring or Full Disk Access.
-- **Process:** hardened runtime with no entitlements, so other processes cannot inject code into it. `ps` and `lsof` run by absolute path. `kill` asks for a second ↵ and only signals the exact process that was listed.
+- **Process:** hardened runtime with no entitlements, so other processes cannot inject code into it. `ps` and `lsof` run by absolute path. `kill` asks for a second ↵ and only signals the exact process that was listed. Core macOS processes (`launchd`, `WindowServer`, `loginwindow` and similar) are listed but cannot be quit from here.
 - **Signing:** `scripts/make-signing-identity.sh` makes a local certificate whose private key is non-exportable, so nothing else can sign as it. It proves nothing to other people. Sharing the app would need a Developer ID and notarization.
 
 ## Layout

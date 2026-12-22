@@ -157,7 +157,9 @@ public struct SystemCommandsProvider: SearchProvider {
                 icon: .symbol(port.isLocalOnly ? "network" : "globe"),
                 primary: SearchAction("Open") { if let url { openURL(url) } },
                 secondary: SearchAction.performing("Quit", armed: "Press ⌘↵ again to quit \(port.command)") {
-                    Self.message(for: terminate(port.pid, port.startTime), name: port.command)
+                    Self.isProtected(name: port.command, pid: port.pid)
+                        ? "\(port.command) is a system process"
+                        : Self.message(for: terminate(port.pid, port.startTime), name: port.command)
                 }
             )
         }
@@ -179,8 +181,22 @@ public struct SystemCommandsProvider: SearchProvider {
         return matching.map { killRow($0, section: nil) }
     }
 
+    /// Core macOS processes: quitting them logs you out or breaks the system, so they are listed but never quit from here.
+    static let protectedNames: Set<String> = [
+        "launchd", "kernel_task", "WindowServer", "loginwindow", "coreaudiod", "bluetoothd", "configd", "logd", "notifyd",
+        "cfprefsd", "securityd", "trustd", "powerd", "fseventsd", "mds", "mds_stores", "opendirectoryd", "diskarbitrationd",
+        "UserEventAgent", "coreservicesd", "distnoted", "launchservicesd",
+    ]
+
+    static func isProtected(name: String, pid: Int32) -> Bool { pid <= 1 || protectedNames.contains(name) }
+
     private func killRow(_ p: ProcessRef, section: String?) -> SearchResult {
         let terminate = controls.terminate
+        if Self.isProtected(name: p.name, pid: p.pid) {
+            return SearchResult(id: "sys:proc:\(p.pid)", title: p.name,
+                                subtitle: "pid \(p.pid) · System process, not quit from here",
+                                icon: .symbol("lock"), primary: SearchAction("") {}, section: section)
+        }
         return SearchResult(
             id: "sys:proc:\(p.pid)",
             title: p.name,

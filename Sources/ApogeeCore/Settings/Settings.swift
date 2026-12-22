@@ -2,7 +2,7 @@ import Foundation
 
 /// Things in the launcher that can be switched off in Settings.
 public enum Feature: String, CaseIterable, Codable, Sendable {
-    case apps, snippets, quicklinks, audio, system, math, units, dates, currency, time, web
+    case apps, snippets, quicklinks, audio, system, systemPanes, math, units, dates, currency, time, web
 
     public var title: String {
         switch self {
@@ -11,6 +11,7 @@ public enum Feature: String, CaseIterable, Codable, Sendable {
         case .quicklinks: "Quicklinks"
         case .audio: "Audio and Bluetooth"
         case .system: "System info and ports"
+        case .systemPanes: "System Settings panes"
         case .math: "Calculator"
         case .units: "Unit conversion"
         case .dates: "Date math"
@@ -27,6 +28,7 @@ public enum Feature: String, CaseIterable, Codable, Sendable {
         case .quicklinks: "link, and your saved web addresses"
         case .audio: "vol, mute, out, in, bt"
         case .system: "sys, cpu, ports, kill"
+        case .systemPanes: "wifi, sound, dock, privacy, microphone"
         case .math: "12*(3+4), 20% of 150"
         case .units: "5 km in miles, 72 f to c"
         case .dates: "dec 25, in 3 weeks"
