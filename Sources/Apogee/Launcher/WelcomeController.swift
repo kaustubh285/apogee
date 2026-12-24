@@ -105,7 +105,7 @@ struct WelcomeView: View {
             VStack(alignment: .leading, spacing: 8) {
                 line(hotkeyLabel(), "Open the launcher from anywhere")
                 line("Hover", "Glance at the top of the screen")
-                line("Type", "Apps, math, currency, time")
+                line("Type", "Apps, math, units, currency, settings")
             }
             Text("Shown once. Press ↵ or esc to dismiss. Reopen from the menu bar icon.")
                 .font(.system(size: 12))

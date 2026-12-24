@@ -15,6 +15,7 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/Apogee"
 cp "$ROOT/Resources/Info.plist" "$APP/Contents/Info.plist"
+cp "$ROOT/Resources/AppIcon.icns" "$APP/Contents/Resources/AppIcon.icns"
 
 # Sign with the stable local identity when it exists (scripts/make-signing-identity.sh), so Bluetooth and
 # Accessibility grants survive rebuilds. Otherwise fall back to an ad-hoc signature, which changes every build.

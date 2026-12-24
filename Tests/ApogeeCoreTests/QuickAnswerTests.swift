@@ -66,8 +66,16 @@ private final class Clipboard: @unchecked Sendable {
 
 private let sampleRates = RateTable(
     base: "USD", rates: ["GBP": 0.8, "EUR": 0.9, "INR": 90, "JPY": 150],
-    asOf: Date(timeIntervalSince1970: 1_797_811_351), // Dec 21, 2026
-    fetchedAt: Date(timeIntervalSince1970: 1_797_811_351))
+    asOf: Date().addingTimeInterval(-3600),     // an hour ago, so the tests do not age into "old rates"
+    fetchedAt: Date().addingTimeInterval(-3600))
+
+/// How the card writes the rate date: "Dec 21, 2026".
+private var sampleRateDate: String {
+    let f = DateFormatter()
+    f.locale = Locale(identifier: "en_US")
+    f.dateFormat = "MMM d, yyyy"
+    return f.string(from: sampleRates.asOf)
+}
 
 @MainActor
 @Suite struct CurrencyTests {
@@ -94,7 +102,7 @@ private let sampleRates = RateTable(
 
     @Test func showsRateDate() {
         let r = provider().results(for: "100 usd to gbp")[0]
-        #expect(r.footnote == "Rates as of Dec 21, 2026")
+        #expect(r.footnote == "Rates as of \(sampleRateDate)")
         #expect(r.label == "CURRENCY")
         #expect(r.subtitle == "100 USD  ·  1 USD = 0.8 GBP")
         #expect(r.title == "£80.00")
@@ -113,7 +121,7 @@ private let sampleRates = RateTable(
 
     @Test func offlineSaysSoOnTheCard() {
         let p = CurrencyProvider(rates: { sampleRates }, settings: { Settings() }, isOffline: { true }, copy: { _ in })
-        #expect(p.results(for: "100 usd to gbp")[0].footnote == "Cached rates from Dec 21, 2026 · offline")
+        #expect(p.results(for: "100 usd to gbp")[0].footnote == "Cached rates from \(sampleRateDate) · offline")
     }
 
     @Test func unknownCodeAndOfflineStates() {

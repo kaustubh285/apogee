@@ -17,6 +17,7 @@ struct SettingsView: View {
         ("Brave", "https://search.brave.com/search?q=%s"),
         ("Kagi", "https://kagi.com/search?q=%s"),
     ]
+    @State private var confirmReset = false
     private static let customTag = "custom"
     private static let zones = TimeZone.knownTimeZoneIdentifiers.sorted()
 
@@ -167,6 +168,13 @@ struct SettingsView: View {
                 Button("Edit snippets", action: editSnippets)
                 Button("Edit quicklinks", action: editQuicklinks)
             }
+            Button("Restore default settings…", role: .destructive) { confirmReset = true }
+                .confirmationDialog("Restore all settings to their defaults?", isPresented: $confirmReset, titleVisibility: .visible) {
+                    Button("Restore Defaults", role: .destructive) { model.resetToDefaults() }
+                    Button("Cancel", role: .cancel) {}
+                } message: {
+                    Text("Your snippets, quicklinks and launch counts are kept.")
+                }
         } header: {
             Text("Your data")
         } footer: {

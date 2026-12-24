@@ -374,3 +374,14 @@ private func system(log: Log = Log(), outcome: TerminateOutcome = .sent) -> Syst
         #expect(RateTable(base: "EUR", rates: ["GBP": 0.8], asOf: Date(), fetchedAt: Date()).sanitized(against: old) == nil)
     }
 }
+
+@Suite struct ResetTests {
+    @Test func defaultsComeBackAndAreSaved() {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("apogee-\(UUID().uuidString).json")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let store = SettingsStore(fileURL: url)
+        store.update { $0.showNotch = false; $0.disabledFeatures = [.web]; $0.homeCurrency = "inr" }
+        store.update { $0 = Settings() }
+        #expect(SettingsStore(fileURL: url).current == Settings())
+    }
+}

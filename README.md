@@ -9,6 +9,7 @@ Requires macOS 14+ and Swift 6 (Command Line Tools is enough, no Xcode needed).
 ```sh
 scripts/run.sh          # debug build, bundle into build/Apogee.app, relaunch
 scripts/bundle.sh       # release build into build/Apogee.app
+scripts/make-icon.swift # redraws Resources/AppIcon.icns (an orbit with a bright point at its highest spot)
 scripts/test.sh         # unit tests (Swift Testing; works with Command Line Tools only)
 ```
 
@@ -93,7 +94,7 @@ Open them from the menu bar icon (Settings…, ⌘,) or by typing `prefs` (or `a
 - **Answers:** home currency, home time zone, whether to download exchange rates, and the web search engine (Google, DuckDuckGo, Bing, Brave, Kagi or your own address with `%s`).
 - **In the launcher:** the date and battery in the empty field, and CPU and memory in the footer.
 - **Notch:** show the notch at all, glance on hover (off: no mouse tracking at all, only a click on the notch is noticed), and whether to watch for the mic and camera (off: Apogee stops checking, and the dots, menu bar icon and footer signal go quiet).
-- **Your data:** buttons to open the data folder and to edit snippets and quicklinks.
+- **Your data:** buttons to open the data folder and to edit snippets and quicklinks, and Restore default settings (asks first; snippets, quicklinks and launch counts are kept).
 
 It is all one plain file, `~/Library/Application Support/Apogee/settings.json`, which you can also edit by hand (it is re-read each time the launcher opens, and the Settings window when it opens). A shortcut changed by hand needs a relaunch.
 

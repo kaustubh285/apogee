@@ -55,6 +55,9 @@ final class SettingsModel: ObservableObject {
 
     func update(_ change: (inout AppSettings) -> Void) { value = store.update(change) }
 
+    /// Puts every setting back to its default. Snippets, quicklinks and launch counts are not touched.
+    func resetToDefaults() { update { $0 = AppSettings() } }
+
     /// Picks up edits made to the file by hand.
     func reload() {
         store.reload()
