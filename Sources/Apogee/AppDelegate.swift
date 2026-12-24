@@ -63,6 +63,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             clipboard: { NSPasteboard.general.string(forType: .string) }
         )
         let panes = SystemPanesProvider(open: { url in NSWorkspace.shared.open(url) })
+        let library = services.notes
+        let notesProvider = NotesProvider(
+            library: library, copy: copy,
+            paste: { [weak self] text in Paster.paste(text, into: self?.launcher?.previousApp) },
+            open: { url in NSWorkspace.shared.open(url) })
         let linkStore = services.links
         let links = LinksProvider(
             links: { linkStore.all },
@@ -90,7 +95,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let launcher = LauncherController(
             providers: [settingsCommand, gate(.snippets, snippets), gate(.quicklinks, links), gate(.audio, audioCommands),
                         gate(.system, systemCommands), gate(.math, math), gate(.units, units), gate(.dates, dates),
-                        gate(.currency, currency), gate(.time, time), gate(.apps, apps), gate(.systemPanes, panes), gate(.web, web)],
+                        gate(.currency, currency), gate(.time, time), gate(.apps, apps), gate(.systemPanes, panes), gate(.notes, notesProvider), gate(.web, web)],
             sensors: services.sensorMonitor, monitor: services.systemMonitor, prefs: prefs)
 
         // Live data under an open panel: headphones connecting, volume changing, processes loading.
@@ -106,12 +111,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         ]
         // On each open: rebuild the app list, pick up settings edits, and refresh rates if they are over a day old.
         launcher.rememberFor = { settings.current.rememberQuerySeconds }
-        launcher.onWillOpen = { [appIndex = services.appIndex, monitor = services.systemMonitor] in
+        launcher.onWillOpen = { [weak launcher, appIndex = services.appIndex, monitor = services.systemMonitor] in
             monitor.retain()   // live readouts for `sys`, only while the panel is open
             appIndex.refresh()
             settings.reload()
             snippetStore.reload()
             linkStore.reload()
+            // Bring the notes index up to date in the background; only changed notes are read again.
+            DispatchQueue.global(qos: .utility).async {
+                if library.sync() { DispatchQueue.main.async { MainActor.assumeIsolated { launcher?.refreshResults() } } }
+            }
             if settings.current.downloadRates { Task.detached { await rateStore.refreshIfNeeded() } }
         }
         launcher.onDidClose = { [monitor = services.systemMonitor] in monitor.release() }
@@ -122,7 +131,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         installStatusItem()
         settingsWindow = SettingsController(
-            model: prefs, dataFolder: Services.supportFolder,
+            model: prefs, dataFolder: Services.supportFolder, notes: library,
             editSnippets: { if let url = snippetStore.fileURL { NSWorkspace.shared.open(url) } },
             editQuicklinks: { if let url = linkStore.fileURL { NSWorkspace.shared.open(url) } })
 
@@ -202,6 +211,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         notch?.setVisible(value.showNotch)
         notch?.setGlanceEnabled(value.glanceOnHover)
         services.sensorMonitor.setEnabled(value.micCameraIndicators)
+        let notes = services.notes
+        let wanted = Services.notesFolder(from: value)
+        if notes.folder.standardizedFileURL != (wanted ?? notes.folder).standardizedFileURL || (wanted == nil && !notes.isUsingDefaultFolder) {
+            notes.setFolder(wanted)
+            DispatchQueue.global(qos: .utility).async { notes.sync() }
+        }
     }
 
     @objc private func openLauncher() { launcher?.toggle() }

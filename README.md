@@ -37,7 +37,7 @@ On the first launch the notch pulses once and a small card appears (⌥Space, Ho
 
 ## Launcher
 
-⌥Space opens a centered panel on the screen the cursor is on. ↑↓ move, ↵ runs, ⌘↵ runs the secondary action (reveal in Finder), ⌥↵ the alternate (paste a snippet), Esc, a click elsewhere or ⌥Space again closes. A footer shows the keys for the selected row. Results are, in order: snippets, quicklinks, commands, math, units, dates, currency, time, apps, System Settings panes, and a web search when nothing matched.
+⌥Space opens a centered panel on the screen the cursor is on. ↑↓ move, ↵ runs, ⌘↵ runs the secondary action (reveal in Finder), ⌥↵ the alternate (paste a snippet), Esc, a click elsewhere or ⌥Space again closes. A footer shows the keys for the selected row. Results are, in order: snippets, quicklinks, commands, math, units, dates, currency, time, apps, System Settings panes, notes, and a web search when nothing matched.
 
 **Apps.** Type a few letters, ↵ opens. Matching is prefix, then word starts (`vsc`), then subsequence, ranked by launch count. The empty query shows the 8 most-launched apps. The app list is rebuilt in the background each time the panel opens. Launch counts (not queries) are kept in `~/Library/Application Support/Apogee/launch-counts.json`.
 
@@ -73,6 +73,14 @@ Currency rates come from [ExchangeRate-API](https://www.exchangerate-api.com)'s 
 
 **System Settings.** Type the name of a pane, or a word for it, and ↵ opens it directly: `wifi`, `bluetooth`, `sound`, `dock`, `battery`, `dark mode`, `login items`, `update`, `storage`, `keyboard`, and the privacy lists (`microphone`, `camera`, `accessibility`, `screen recording`, `full disk`). Matching is on word starts only, and at least two letters, so it stays out of the way of app names. Apps rank first. These use `x-apple.systempreferences:` links, which macOS can change between versions; a link it does not know just opens System Settings. `system settings` itself still launches the app.
 
+**Notes.** There is no notes window and no editor. Notes are plain `.md` files you capture and find from the launcher.
+
+- **Save:** `n pick up the lab results Friday` and ↵ saves a new note (`note` works too) and closes the panel. Any similar notes already saved show underneath, so a repeat is easy to spot. A note is named like `2026-12-24 0930 pick up the lab results Friday.md` and holds the text you typed.
+- **Find:** type any words from a note (three letters or more) and it shows as a row: the first line as the title, an excerpt around your words, and the date. Every word is matched as a word start, so `lab res` finds "lab results". ↵ copies the whole note, ⌘↵ opens it in your editor, ⌥↵ pastes it into the app you came from. Apps always rank above notes, and the web search row steps aside when a note matches.
+- **Recent:** `n` alone lists your five latest notes.
+- **Fast on any size:** nothing reads your notes while you type. The text lives in an SQLite full-text index (the SQLite that ships with macOS) in the data folder, `notes-index.sqlite`, which is brought up to date in the background each time the launcher opens: only notes whose size or date changed are read again. A search takes well under a millisecond, and a new note is searchable at once. Notes over 5 MB are skipped, and it stops at 20,000 files. The index can be deleted at any time; it is rebuilt.
+- **Your files stay yours:** the default folder is `~/Library/Application Support/Apogee/Notes/`, but Settings can point at any folder of `.md` and `.txt` files, such as an Obsidian vault (subfolders included, hidden files skipped). Apogee only adds new files there, never edits or deletes yours. They are ordinary files, so `grep`, `rg` and any editor work on them.
+
 **Snippets.** `~/Library/Application Support/Apogee/snippets.json` maps a trigger to text (created with two examples on first run, re-read each time the panel opens). Typing an exact trigger, such as `kdw`, shows the snippet: ↵ copies it, ⌥↵ pastes it into the app you came from. `{date}` and `{time}` expand when you use it. Triggers match exactly and win over apps, so keep them short and unlike app names, or prefix them (`;kdw`).
 
 - `snip add kdw https://your-link` adds one. Copy something and type `snip add kdw` to use the clipboard, which is read only when you press ↵.
@@ -93,6 +101,7 @@ Open them from the menu bar icon (Settings…, ⌘,) or by typing `prefs` (or `a
 - **What the launcher searches:** a switch for each source: apps, snippets, quicklinks, audio and Bluetooth, system info and ports, System Settings panes, calculator, units, dates, currency, time zones and web search. A switched-off source stays quiet; its data is kept.
 - **Answers:** home currency, home time zone, whether to download exchange rates, and the web search engine (Google, DuckDuckGo, Bing, Brave, Kagi or your own address with `%s`).
 - **In the launcher:** the date and battery in the empty field, and CPU and memory in the footer.
+- **Notes:** the folder (Apogee's own, or any folder you choose), and how many notes are indexed.
 - **Notch:** show the notch at all, glance on hover (off: no mouse tracking at all, only a click on the notch is noticed), and whether to watch for the mic and camera (off: Apogee stops checking, and the dots, menu bar icon and footer signal go quiet).
 - **Your data:** buttons to open the data folder and to edit snippets and quicklinks, and Restore default settings (asks first; snippets, quicklinks and launch counts are kept).
 
@@ -103,10 +112,10 @@ It is all one plain file, `~/Library/Application Support/Apogee/settings.json`, 
   "webSearchURL": "https://duckduckgo.com/?q=%s", "rememberQuerySeconds": 90,
   "disabledFeatures": ["currency", "web"], "hotkey": "option-space",
   "showFieldStats": true, "showFooterStats": true, "showNotch": true, "glanceOnHover": true,
-  "micCameraIndicators": true, "downloadRates": true }
+  "micCameraIndicators": true, "downloadRates": true, "notesFolder": "" }
 ```
 
-Feature names for `disabledFeatures`: `apps`, `snippets`, `quicklinks`, `audio`, `system`, `systemPanes`, `math`, `units`, `dates`, `currency`, `time`, `web`.
+Feature names for `disabledFeatures`: `apps`, `snippets`, `quicklinks`, `notes`, `audio`, `system`, `systemPanes`, `math`, `units`, `dates`, `currency`, `time`, `web`.
 
 ## The notch
 
@@ -121,7 +130,7 @@ Feature names for `disabledFeatures`: `apps`, `snippets`, `quicklinks`, `audio`,
 No private APIs, no global keystroke monitoring (the hotkey uses Carbon, which needs no Accessibility permission), no accounts, analytics or telemetry. The only network request is the daily exchange-rate download over HTTPS, which you can switch off in Settings. Downloaded rates are sanity-checked: non-positive values are dropped, and a rate that jumped more than 50% overnight keeps the saved value.
 
 - **Clipboard:** read only when you press ↵ on a snippet add. Snippet text is copied marked as concealed, so clipboard managers that honor the convention skip it, and after ⌥↵ pastes it your previous clipboard comes back (unless you copied something else meanwhile).
-- **Files:** everything is plain files in `~/Library/Application Support/Apogee/`, readable only by you (folder `0700`, files `0600`, re-applied on every launch and write). Keep secrets out of snippets: the files are not encrypted.
+- **Files:** everything is plain files in `~/Library/Application Support/Apogee/`, readable only by you (folder `0700`, files `0600`, re-applied on every launch and write). Keep secrets out of snippets and notes: the files are not encrypted. The notes index holds a copy of your note text, with the same protection (`0600`), and is only ever read by Apogee. In a folder you choose, your own files keep their permissions.
 - **What gets opened:** quicklinks and the web search address open only `http` and `https` addresses, checked again each time you press ↵, so a hand-edited file cannot open local files or launch other apps.
 - **Permissions:** Bluetooth (for `bt`, asked on first use) and Accessibility (only for ⌥↵ paste, asked once; without it the text is just copied). Nothing else: no Screen Recording, Input Monitoring or Full Disk Access.
 - **Process:** hardened runtime with no entitlements, so other processes cannot inject code into it. `ps` and `lsof` run by absolute path. `kill` asks for a second ↵ and only signals the exact process that was listed. Core macOS processes (`launchd`, `WindowServer`, `loginwindow` and similar) are listed but cannot be quit from here.
@@ -131,7 +140,7 @@ No private APIs, no global keystroke monitoring (the hotkey uses Carbon, which n
 
 | Path | Role |
 |---|---|
-| `Sources/ApogeeCore/` | UI-free library: search providers (apps, math, currency, time, snippets, commands, web), `SearchViewModel`, settings. Unit tested |
+| `Sources/ApogeeCore/` | UI-free library: search providers (apps, math, currency, time, snippets, notes, commands, web), `SearchViewModel`, settings. Unit tested |
 | `Sources/Apogee/Settings/` | `SettingsModel` (saves and publishes every change), the Settings window, hotkey choices |
 | `Sources/Apogee/Launcher/` | `LauncherPanel`, `LauncherView`, `LauncherController` (keys, screen choice, dismissal), the welcome card, theme |
 | `Sources/Apogee/Commands/` | Adapters from the pure command providers to `AudioController`, `SystemMonitor` and the process readers |

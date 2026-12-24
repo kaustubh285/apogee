@@ -2,13 +2,14 @@ import Foundation
 
 /// Things in the launcher that can be switched off in Settings.
 public enum Feature: String, CaseIterable, Codable, Sendable {
-    case apps, snippets, quicklinks, audio, system, systemPanes, math, units, dates, currency, time, web
+    case apps, snippets, quicklinks, notes, audio, system, systemPanes, math, units, dates, currency, time, web
 
     public var title: String {
         switch self {
         case .apps: "Apps"
         case .snippets: "Snippets"
         case .quicklinks: "Quicklinks"
+        case .notes: "Notes"
         case .audio: "Audio and Bluetooth"
         case .system: "System info and ports"
         case .systemPanes: "System Settings panes"
@@ -26,6 +27,7 @@ public enum Feature: String, CaseIterable, Codable, Sendable {
         case .apps: "Find and open apps"
         case .snippets: "snip, and your saved text triggers"
         case .quicklinks: "link, and your saved web addresses"
+        case .notes: "n <text> saves a note, any words find one"
         case .audio: "vol, mute, out, in, bt"
         case .system: "sys, cpu, ports, kill"
         case .systemPanes: "wifi, sound, dock, privacy, microphone"
@@ -67,6 +69,8 @@ public struct Settings: Codable, Equatable, Sendable {
     public var glanceOnHover = true
     /// Watching for the microphone and camera being in use (notch dots, menu bar icon, footer).
     public var micCameraIndicators = true
+    /// Where notes live. Empty means Apogee's own `Notes` folder; any folder of `.md` and `.txt` files works.
+    public var notesFolder = ""
     /// The once-a-day exchange rate download. Off: only cached rates are used.
     public var downloadRates = true
 
@@ -76,7 +80,7 @@ public struct Settings: Codable, Equatable, Sendable {
 
     private enum CodingKeys: String, CodingKey {
         case homeCurrency, homeTimeZone, cityAliases, webSearchURL, rememberQuerySeconds
-        case disabledFeatures, hotkey, showFieldStats, showFooterStats, showNotch, glanceOnHover, micCameraIndicators, downloadRates
+        case disabledFeatures, hotkey, showFieldStats, showFooterStats, showNotch, glanceOnHover, micCameraIndicators, downloadRates, notesFolder
     }
 
     public init(from decoder: Decoder) throws {
@@ -97,6 +101,7 @@ public struct Settings: Codable, Equatable, Sendable {
         glanceOnHover = try c.decodeIfPresent(Bool.self, forKey: .glanceOnHover) ?? d.glanceOnHover
         micCameraIndicators = try c.decodeIfPresent(Bool.self, forKey: .micCameraIndicators) ?? d.micCameraIndicators
         downloadRates = try c.decodeIfPresent(Bool.self, forKey: .downloadRates) ?? d.downloadRates
+        notesFolder = try c.decodeIfPresent(String.self, forKey: .notesFolder) ?? d.notesFolder
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -114,6 +119,7 @@ public struct Settings: Codable, Equatable, Sendable {
         try c.encode(glanceOnHover, forKey: .glanceOnHover)
         try c.encode(micCameraIndicators, forKey: .micCameraIndicators)
         try c.encode(downloadRates, forKey: .downloadRates)
+        try c.encode(notesFolder, forKey: .notesFolder)
     }
 }
 

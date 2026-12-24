@@ -14,9 +14,18 @@ final class Services {
 
     let settings = SettingsStore(fileURL: Services.supportFolder.appendingPathComponent("settings.json"))
     let snippets = SnippetStore(fileURL: Services.supportFolder.appendingPathComponent("snippets.json"))
+    lazy var notes = NoteLibrary(
+        defaultFolder: Services.supportFolder.appendingPathComponent("Notes", isDirectory: true),
+        folder: Services.notesFolder(from: settings.current),
+        databaseURL: Services.supportFolder.appendingPathComponent("notes-index.sqlite"))
     lazy var prefs = SettingsModel(store: settings)
     let links = SnippetStore(fileURL: Services.supportFolder.appendingPathComponent("links.json"), starter: LinksProvider.starter)
     let rateStore = RateStore(fileURL: Services.supportFolder.appendingPathComponent("rates.json"))
+
+    /// The folder chosen in Settings, or nil for the default one.
+    static func notesFolder(from settings: Settings) -> URL? {
+        settings.notesFolder.isEmpty ? nil : URL(fileURLWithPath: (settings.notesFolder as NSString).expandingTildeInPath, isDirectory: true)
+    }
 
     private static var lockedDown = false
 

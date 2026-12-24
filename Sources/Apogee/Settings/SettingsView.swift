@@ -5,6 +5,7 @@ import SwiftUI
 struct SettingsView: View {
     @ObservedObject var model: SettingsModel
     let dataFolder: URL
+    let notes: NoteLibrary
     let editSnippets: () -> Void
     let editQuicklinks: () -> Void
 
@@ -27,6 +28,7 @@ struct SettingsView: View {
             sources
             answers
             display
+            notesSection
             notch
             data
         }
@@ -140,6 +142,49 @@ struct SettingsView: View {
         }
     }
 
+    // MARK: Notes
+
+    @State private var noteCount = 0
+
+    private var notesSection: some View {
+        Section {
+            LabeledContent("Folder") {
+                Text(notesFolderLabel).foregroundStyle(.secondary).lineLimit(1).truncationMode(.head)
+            }
+            HStack {
+                Button("Choose folder…", action: chooseNotesFolder)
+                Button("Use Apogee's folder") { model.update { $0.notesFolder = "" } }
+                    .disabled(model.value.notesFolder.isEmpty)
+                Button("Open") { NSWorkspace.shared.open(notes.folder) }
+            }
+            Text("\(noteCount) notes indexed")
+                .font(.caption).foregroundStyle(.secondary)
+        } header: {
+            Text("Notes")
+        } footer: {
+            Text("Any folder of .md and .txt files works, such as an Obsidian vault. Apogee keeps a search index of them in its data folder and only reads notes that changed.")
+        }
+        .onAppear { noteCount = notes.count }
+        .onChange(of: model.value.notesFolder) { _, _ in
+            // The index is rebuilt in the background; show the count once it has had a moment.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { noteCount = notes.count }
+        }
+    }
+
+    private var notesFolderLabel: String {
+        let path = model.value.notesFolder.isEmpty ? notes.folder.path : model.value.notesFolder
+        return path.replacingOccurrences(of: NSHomeDirectory(), with: "~")
+    }
+
+    private func chooseNotesFolder() {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = false
+        panel.canChooseDirectories = true
+        panel.canCreateDirectories = true
+        panel.prompt = "Use as Notes Folder"
+        if panel.runModal() == .OK, let url = panel.url { model.update { $0.notesFolder = url.path } }
+    }
+
     // MARK: Notch
 
     private var notch: some View {
@@ -189,19 +234,21 @@ final class SettingsController {
     private var window: NSWindow?
     private let model: SettingsModel
     private let dataFolder: URL
+    private let notes: NoteLibrary
     private let editSnippets: () -> Void
     private let editQuicklinks: () -> Void
 
-    init(model: SettingsModel, dataFolder: URL, editSnippets: @escaping () -> Void, editQuicklinks: @escaping () -> Void) {
+    init(model: SettingsModel, dataFolder: URL, notes: NoteLibrary, editSnippets: @escaping () -> Void, editQuicklinks: @escaping () -> Void) {
         self.model = model
         self.dataFolder = dataFolder
+        self.notes = notes
         self.editSnippets = editSnippets
         self.editQuicklinks = editQuicklinks
     }
 
     func show() {
         if window == nil {
-            let host = NSHostingController(rootView: SettingsView(model: model, dataFolder: dataFolder,
+            let host = NSHostingController(rootView: SettingsView(model: model, dataFolder: dataFolder, notes: notes,
                                                                   editSnippets: editSnippets, editQuicklinks: editQuicklinks))
             let w = NSWindow(contentViewController: host)
             w.title = "Apogee Settings"
