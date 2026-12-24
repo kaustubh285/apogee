@@ -2,11 +2,12 @@ import Foundation
 
 /// Things in the launcher that can be switched off in Settings.
 public enum Feature: String, CaseIterable, Codable, Sendable {
-    case apps, snippets, quicklinks, notes, audio, system, systemPanes, math, units, dates, currency, time, web
+    case apps, claude, snippets, quicklinks, notes, audio, system, systemPanes, math, units, dates, currency, time, web
 
     public var title: String {
         switch self {
         case .apps: "Apps"
+        case .claude: "Claude Code sessions"
         case .snippets: "Snippets"
         case .quicklinks: "Quicklinks"
         case .notes: "Notes"
@@ -25,6 +26,7 @@ public enum Feature: String, CaseIterable, Codable, Sendable {
     public var detail: String {
         switch self {
         case .apps: "Find and open apps"
+        case .claude: "Sessions that need you, in the launcher and the notch"
         case .snippets: "snip, and your saved text triggers"
         case .quicklinks: "link, and your saved web addresses"
         case .notes: "n <text> saves a note, any words find one"

@@ -93,11 +93,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             GatedProvider(feature, settings: current, provider)
         }
         let settingsCommand = SettingsCommandProvider(open: { [weak self] in self?.settingsWindow?.show() })
+        let claudeMonitor = services.claude
+        let claudeSessions = ClaudeProvider(
+            sessions: { MainActor.assumeIsolated { claudeMonitor.sessions } },
+            jump: { claudeMonitor.jump($0) },
+            dismiss: { claudeMonitor.dismiss($0) },
+            openSettings: { [weak self] in self?.settingsWindow?.show() },
+            hooksInstalled: { MainActor.assumeIsolated { claudeMonitor.hooks != .notInstalled } })
         let launcher = LauncherController(
-            providers: [settingsCommand, gate(.notes, PinnedNotesProvider(notesProvider)), gate(.snippets, snippets), gate(.quicklinks, links), gate(.audio, audioCommands),
+            providers: [settingsCommand, gate(.claude, claudeSessions), gate(.notes, PinnedNotesProvider(notesProvider)), gate(.snippets, snippets), gate(.quicklinks, links), gate(.audio, audioCommands),
                         gate(.system, systemCommands), gate(.math, math), gate(.units, units), gate(.dates, dates),
                         gate(.currency, currency), gate(.time, time), gate(.apps, apps), gate(.systemPanes, panes), gate(.notes, notesProvider), gate(.web, web)],
-            sensors: services.sensorMonitor, monitor: services.systemMonitor, prefs: prefs)
+            sensors: services.sensorMonitor, claude: services.claude, monitor: services.systemMonitor, prefs: prefs)
 
         // Live data under an open panel: headphones connecting, volume changing, processes loading.
         let audio = services.audioController
@@ -114,6 +121,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         launcher.rememberFor = { settings.current.rememberQuerySeconds }
         launcher.onWillOpen = { [weak launcher, appIndex = services.appIndex, monitor = services.systemMonitor] in
             monitor.retain()   // live readouts for `sys`, only while the panel is open
+            claudeMonitor.reload()
+            claudeMonitor.markSeen()
             appIndex.refresh()
             settings.reload()
             snippetStore.reload()
@@ -132,7 +141,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         installStatusItem()
         settingsWindow = SettingsController(
-            model: prefs, dataFolder: Services.supportFolder, notes: library,
+            model: prefs, claude: claudeMonitor, dataFolder: Services.supportFolder, notes: library,
             editSnippets: { if let url = snippetStore.fileURL { NSWorkspace.shared.open(url) } },
             editQuicklinks: { if let url = linkStore.fileURL { NSWorkspace.shared.open(url) } })
 
@@ -212,6 +221,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         notch?.setVisible(value.showNotch)
         notch?.setGlanceEnabled(value.glanceOnHover)
         services.sensorMonitor.setEnabled(value.micCameraIndicators)
+        services.claude.setEnabled(value.isEnabled(.claude))
         let notes = services.notes
         let wanted = Services.notesFolder(from: value)
         if notes.folder.standardizedFileURL != (wanted ?? notes.folder).standardizedFileURL || (wanted == nil && !notes.isUsingDefaultFolder) {

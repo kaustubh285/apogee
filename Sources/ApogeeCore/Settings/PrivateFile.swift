@@ -13,12 +13,16 @@ public enum PrivateFile {
     }
 
     /// Tightens a folder and everything in it that was created before this existed (`0644` files).
+    /// Files get `0600`; subfolders `0700` (a folder without its execute bit cannot be opened).
     public static func lockDown(folder: URL) {
         let fm = FileManager.default
         guard fm.fileExists(atPath: folder.path) else { return }
         try? fm.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder.path)
         for name in (try? fm.contentsOfDirectory(atPath: folder.path)) ?? [] {
-            try? fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: folder.appendingPathComponent(name).path)
+            let path = folder.appendingPathComponent(name).path
+            var isFolder: ObjCBool = false
+            fm.fileExists(atPath: path, isDirectory: &isFolder)
+            try? fm.setAttributes([.posixPermissions: isFolder.boolValue ? 0o700 : 0o600], ofItemAtPath: path)
         }
     }
 

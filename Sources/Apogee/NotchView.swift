@@ -7,6 +7,7 @@ struct NotchView: View {
     @ObservedObject var viewModel: NotchViewModel
     let systemMonitor: SystemMonitor
     @ObservedObject var sensors: SensorMonitor
+    @ObservedObject var claude: ClaudeMonitor
 
     private var topRadius: CGFloat { viewModel.isGlance ? 10 : 6 }
     private var bottomRadius: CGFloat { viewModel.isGlance ? 22 : 10 }
@@ -15,11 +16,13 @@ struct NotchView: View {
     /// behind the physical cutout don't exist, so the indicator dots need visible room beside it.
     static let sensorWing: CGFloat = 22
 
+    private var showsSpark: Bool { viewModel.isClosed && claude.attentionSession != nil }
     private var showsSensorDots: Bool { viewModel.isClosed && sensors.isActive }
+    private var showsWings: Bool { showsSensorDots || showsSpark }
 
     private var size: CGSize {
         var size = viewModel.currentSize
-        if showsSensorDots { size.width += Self.sensorWing * 2 }
+        if showsWings { size.width += Self.sensorWing * 2 }
         if viewModel.isPulsing { size.width += 18; size.height += 3 }
         return size
     }
@@ -44,7 +47,7 @@ struct NotchView: View {
                         .opacity(viewModel.isGlance && palette != nil ? 1 : 0)
 
                     if viewModel.isGlance {
-                        GlanceView(systemMonitor: systemMonitor, sensors: sensors)
+                        GlanceView(systemMonitor: systemMonitor, sensors: sensors, claude: claude)
                             .padding(.top, viewModel.closedSize.height + 2)
                             .padding(.horizontal, topRadius + 8)
                             .frame(width: viewModel.glanceSize.width + topRadius * 2, height: viewModel.glanceSize.height, alignment: .top)
@@ -59,6 +62,13 @@ struct NotchView: View {
                     .frame(maxWidth: .infinity, alignment: .trailing)
                     .padding(.trailing, topRadius + 6)
                     .opacity(showsSensorDots ? 1 : 0)
+
+                // The Claude spark in the left wing: hardware is a dot, Claude is a spark.
+                NotchSpark(key: claude.attentionSession.map { $0.id + $0.state.rawValue } ?? "")
+                    .frame(height: viewModel.closedSize.height)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.leading, topRadius + 6)
+                    .opacity(showsSpark ? 1 : 0)
             }
             // The ears sit outside the notch body, so widen by them.
             .frame(width: size.width + topRadius * 2, height: size.height)
@@ -67,7 +77,35 @@ struct NotchView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .animation(.spring(duration: 0.5, bounce: 0.25), value: sensors.tintKey)
+        .animation(.spring(duration: 0.5, bounce: 0.25), value: showsSpark)
         .preferredColorScheme(.dark)
+    }
+}
+
+/// The clay spark. It breathes slowly twice when it appears or changes, then holds still.
+private struct NotchSpark: View {
+    let key: String
+    @State private var tick = 0
+
+    var body: some View {
+        ClaudeSpark()
+            .fill(LauncherTheme.clay)
+            .frame(width: 11, height: 11)
+            .shadow(color: LauncherTheme.clay.opacity(0.8), radius: 3)
+            .shadow(color: LauncherTheme.clay.opacity(0.4), radius: 6)
+            .keyframeAnimator(initialValue: 1.0, trigger: tick) { view, scale in
+                view.scaleEffect(scale)
+            } keyframes: { _ in
+                KeyframeTrack {
+                    CubicKeyframe(LauncherPresentation.reduceMotion ? 1.0 : 1.3, duration: 0.9)
+                    CubicKeyframe(1.0, duration: 0.9)
+                    CubicKeyframe(LauncherPresentation.reduceMotion ? 1.0 : 1.3, duration: 0.9)
+                    CubicKeyframe(1.0, duration: 0.9)
+                }
+            }
+            .onAppear { tick += 1 }
+            .onChange(of: key) { _, _ in tick += 1 }
+            .accessibilityLabel("Claude needs you")
     }
 }
 
@@ -124,12 +162,19 @@ private struct RevealModifier: ViewModifier {
 private struct GlanceView: View {
     @ObservedObject var systemMonitor: SystemMonitor
     @ObservedObject var sensors: SensorMonitor
+    @ObservedObject var claude: ClaudeMonitor
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
                 if let summary = sensors.summary {
                     summary.font(.system(size: 12, weight: .semibold)).lineLimit(1).truncationMode(.middle)
+                } else if let line = claude.attentionLine {
+                    // The one-line ask, in clay. Verbatim: it comes from a session, never markup.
+                    Text(verbatim: "✦ " + line)
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(LauncherTheme.clay)
+                        .lineLimit(1).truncationMode(.tail)
                 } else {
                     Text(Date.now, format: .dateTime.weekday(.abbreviated).month(.abbreviated).day())
                         .font(.system(size: 12, weight: .semibold))

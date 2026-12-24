@@ -90,6 +90,13 @@ Currency rates come from [ExchangeRate-API](https://www.exchangerate-api.com)'s 
 
 **Quicklinks.** `~/Library/Application Support/Apogee/links.json` maps a trigger to a web address (seeded with `gh`, `cal` and `yt`). An exact trigger shows the link: ↵ opens it, ⌘↵ copies the address. A URL containing `%s` takes a search, so `yt lofi beats` opens YouTube results for it. `link add docs developer.apple.com` adds one (a missing `https://` is filled in, and only web addresses are accepted), `link remove docs` removes one, `link` lists them, `link edit` opens the file. Nothing is fetched; Apogee only hands the URL to your browser.
 
+**Claude Code sessions.** With the hooks installed (Settings, Claude Code, Install hooks), your sessions appear above everything else in the empty launcher, ordered by who needs you first: a clay spark tile, the task (from your latest prompt), what it wants or how long it has been running, and a tag (Needs you, Working, Done). ↵ brings forward the app the session runs in (Terminal, iTerm, VS Code), ⌘↵ dismisses the row. `claude` lists them all (or says how to install the hooks), and a project or task name finds one. The notch grows a wing with a clay spark when a session needs you or has finished, breathing twice and then holding still. Hovering shows the one-line ask, and the launcher footer shows the same signal. The spark clears when the session moves on, or (for a finished one) once you open the launcher.
+
+- **How it works:** Claude Code runs `Apogee --claude-hook` on six events (SessionStart, UserPromptSubmit, Notification, PostToolUse, Stop, SessionEnd). That tiny process reads the event from stdin, updates one file per session in `~/Library/Application Support/Apogee/claude/sessions/` (`0600`), and exits in a few milliseconds without printing anything, so it can never block or break a session. Apogee watches that folder, so there is no polling. `PostToolUse` only does anything while a session is waiting on you (it is how Apogee learns you approved).
+- **What is stored:** the folder, the app it runs in, the state, the permission message, and your latest prompt cut to one line of 70 characters. Finished sessions disappear after 6 hours, anything untouched after a day, and `SessionEnd` removes the file. Switch the source off in Settings and the hook stops writing at all.
+- **Your Claude settings:** Install adds the six hooks to `~/.claude/settings.json` and keeps everything else in it. The first time, the original is copied to `settings.json.apogee-backup`. Remove hooks takes only Apogee's entries out. A file that is not valid JSON is never touched. Moving or reinstalling the app changes its path, and Settings then shows "Reinstall hooks".
+- **Not yet:** the design's Allow and Deny card (answering a permission prompt from the notch). That needs a blocking permission hook, which is a bigger step.
+
 **At a glance.** The empty field shows the date and battery on its right, and the footer shows CPU and memory on the right, sampled only while the panel is open.
 
 **Query memory.** Reopening the launcher within 90 seconds brings back the last query, selected so typing replaces it. It is kept after dismissing the panel or copying a quick answer, and dropped after launching an app or a web search. It lives in memory only.
@@ -103,6 +110,7 @@ Open them from the menu bar icon (Settings…, ⌘,) or by typing `prefs` (or `a
 - **Answers:** home currency, home time zone, whether to download exchange rates, and the web search engine (Google, DuckDuckGo, Bing, Brave, Kagi or your own address with `%s`).
 - **In the launcher:** the date and battery in the empty field, and CPU and memory in the footer.
 - **Notes:** the folder (Apogee's own, or any folder you choose), and how many notes are indexed.
+- **Claude Code:** install or remove the hooks, and whether sessions show at all (the Claude Code sessions source above).
 - **Notch:** show the notch at all, glance on hover (off: no mouse tracking at all, only a click on the notch is noticed), and whether to watch for the mic and camera (off: Apogee stops checking, and the dots, menu bar icon and footer signal go quiet).
 - **Your data:** buttons to open the data folder and to edit snippets and quicklinks, and Restore default settings (asks first; snippets, quicklinks and launch counts are kept).
 
@@ -120,6 +128,7 @@ Feature names for `disabledFeatures`: `apps`, `snippets`, `quicklinks`, `notes`,
 
 ## The notch
 
+- **Claude spark:** when a Claude Code session needs you or has just finished, the notch grows a wing with a clay spark (`#E8896A`) on the left, so hardware is a dot and Claude is a spark. See Claude Code sessions above.
 - **Closed:** a black pill matching the physical notch. While the microphone or camera is in use it widens slightly (a 22 pt wing each side, since pixels behind the physical cutout don't exist) and shows tiny glowing dots in the right wing, where macOS puts its own indicator: amber for the mic, mint for the camera. The menu bar icon mirrors them.
 - **Glance (hover):** one header line (who is using the mic or camera, otherwise the date; battery on the right) and one row of CPU, memory and network. While live, a faint wash of the signal color fades down from the top. It springs open and closed.
 - The signal colors are the design's: amber `#F2B24A` for the mic, mint `#5FE0B5` for the camera (`SensorPalette` in `SensorMonitor.swift`).
@@ -131,6 +140,7 @@ Feature names for `disabledFeatures`: `apps`, `snippets`, `quicklinks`, `notes`,
 No private APIs, no global keystroke monitoring (the hotkey uses Carbon, which needs no Accessibility permission), no accounts, analytics or telemetry. The only network request is the daily exchange-rate download over HTTPS, which you can switch off in Settings. Downloaded rates are sanity-checked: non-positive values are dropped, and a rate that jumped more than 50% overnight keeps the saved value.
 
 - **Clipboard:** read only when you press ↵ on a snippet add. Snippet text is copied marked as concealed, so clipboard managers that honor the convention skip it, and after ⌥↵ pastes it your previous clipboard comes back (unless you copied something else meanwhile).
+- **Claude hooks:** Apogee only reads its own session files. The hook process makes no network requests and runs nothing else. It never sees your code, only the event fields listed above.
 - **Files:** everything is plain files in `~/Library/Application Support/Apogee/`, readable only by you (folder `0700`, files `0600`, re-applied on every launch and write). Keep secrets out of snippets and notes: the files are not encrypted. The notes index holds a copy of your note text, with the same protection (`0600`), and is only ever read by Apogee. In a folder you choose, your own files keep their permissions.
 - **What gets opened:** quicklinks and the web search address open only `http` and `https` addresses, checked again each time you press ↵, so a hand-edited file cannot open local files or launch other apps.
 - **Permissions:** Bluetooth (for `bt`, asked on first use) and Accessibility (only for ⌥↵ paste, asked once; without it the text is just copied). Nothing else: no Screen Recording, Input Monitoring or Full Disk Access.
@@ -149,6 +159,7 @@ No private APIs, no global keystroke monitoring (the hotkey uses Carbon, which n
 | `Sources/Apogee/Audio/` | `AudioController`: devices, volume, headphones, battery |
 | `Sources/Apogee/System/` | Readers (CPU, memory, network, battery, processes, ports), `SystemMonitor`, `SensorMonitor` |
 | `NotchGeometry`, `NotchPanel`, `NotchController`, `NotchView`, `NotchShape` | The ambient notch: geometry, non-activating panel, hover logic, SwiftUI |
+| `Sources/ApogeeCore/Claude/` | Session model and state machine, the session file store, the settings.json hook installer, the session rows. The hook process (`ClaudeHookRunner`) and the folder watcher (`ClaudeMonitor`) live in `Sources/Apogee/System/` |
 | `HotKey.swift`, `Paster.swift`, `MenuBarIcon.swift` | Carbon hotkey, snippet paste, menu bar icon |
 
 The geometry and "fixed canvas, animated shape" ideas come from [supreme-notch](https://github.com/max-hunts/supreme-notch) (MIT). The System readouts were inspired by [Stats](https://github.com/exelban/stats) (MIT).

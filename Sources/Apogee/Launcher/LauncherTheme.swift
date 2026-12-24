@@ -30,4 +30,7 @@ enum LauncherTheme {
     /// Text on top of the accent color (the "✓ Copied" chip).
     static let onAccent = Color(red: 0.043, green: 0.071, blue: 0.125)
     static let accent = Color.accentColor
+    /// Claude's clay, from the design (#E8896A), for the spark and the "Needs you" tag.
+    static let clay = Color(red: 232 / 255, green: 137 / 255, blue: 106 / 255)
+    static let onClay = Color(red: 26 / 255, green: 14 / 255, blue: 9 / 255)
 }

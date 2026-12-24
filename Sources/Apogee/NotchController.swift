@@ -44,7 +44,7 @@ final class NotchController {
         viewModel = NotchViewModel(closedSize: geometry.notchSize)
 
         panel = NotchPanel(frame: .zero)
-        let host = NSHostingView(rootView: NotchView(viewModel: viewModel, systemMonitor: systemMonitor, sensors: sensorMonitor))
+        let host = NSHostingView(rootView: NotchView(viewModel: viewModel, systemMonitor: systemMonitor, sensors: sensorMonitor, claude: services.claude))
         host.sizingOptions = []
         panel.contentView = host
         reposition()
@@ -53,6 +53,7 @@ final class NotchController {
     func show() {
         panel.orderFrontRegardless()
         sensorMonitor.start()
+        services.claude.start()
         installMonitors()
         NotificationCenter.default.addObserver(
             forName: NSApplication.didChangeScreenParametersNotification,

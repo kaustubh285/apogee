@@ -4,6 +4,7 @@ import Foundation
 public enum SearchIcon: Equatable, Sendable {
     case symbol(String)   // SF Symbol name
     case file(String)     // path whose Finder icon is shown (apps)
+    case claude           // the Claude spark on a clay tile
 }
 
 /// A slider inside a row (volume). `value` is 0...1; `change` applies a new value.
@@ -25,6 +26,7 @@ public enum SearchAccessory: Sendable {
     case value(String)                                // "40%", "12%"
     case battery(fraction: Double?, text: String)     // a small battery glyph and "82%"
     case pill(String, prominent: Bool)                // "Connect", "Disconnect"
+    case badge(String, emphasized: Bool)              // a small status tag: "Needs you", "Working"
 }
 
 /// Something Return or ⌘Return does for a result.

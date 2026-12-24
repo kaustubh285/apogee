@@ -44,7 +44,7 @@ enum LauncherMetrics {
     /// Rows with a slider are taller (56) and rows with a button a little (52), as in the design.
     static func rowHeight(for result: SearchResult) -> CGFloat {
         if result.slider != nil { return 56 }
-        if result.accessories.contains(where: { if case .pill = $0 { true } else { false } }) { return 52 }
+        if result.accessories.contains(where: { if case .pill = $0 { true } else if case .badge = $0 { true } else { false } }) { return 52 }
         return rowHeight
     }
 
@@ -92,6 +92,7 @@ struct LauncherView: View {
     @ObservedObject var model: SearchViewModel
     @ObservedObject var presentation: LauncherPresentation
     @ObservedObject var sensors: SensorMonitor
+    @ObservedObject var claude: ClaudeMonitor
     let monitor: SystemMonitor
     @ObservedObject var prefs: SettingsModel
     @FocusState private var fieldFocused: Bool
@@ -221,6 +222,14 @@ struct LauncherView: View {
                     }
                 }
                 Spacer()
+                // The same story as the notch: a clay spark when Claude needs you or has finished.
+                if let text = claude.footerText {
+                    HStack(spacing: 6) {
+                        ClaudeSpark().fill(LauncherTheme.clay).frame(width: 11, height: 11)
+                            .shadow(color: LauncherTheme.clay.opacity(0.8), radius: 3)
+                        Text(verbatim: text).lineLimit(1).foregroundStyle(LauncherTheme.clay)
+                    }
+                }
                 // A live signal, as in the design: a glowing dot and who is using the mic or camera.
                 if prefs.value.micCameraIndicators, let signal = sensors.signalText, let palette = sensors.palette {
                     HStack(spacing: 6) {
@@ -432,6 +441,13 @@ private struct AccessoryView: View {
                 Text(text).font(.system(size: 12).monospacedDigit())
             }
             .foregroundStyle(LauncherTheme.text2)
+        case .badge(let title, let emphasized):
+            Text(title)
+                .font(.system(size: 11, weight: .semibold))
+                .padding(.horizontal, 9)
+                .frame(height: 22)
+                .background(Capsule().fill(emphasized ? LauncherTheme.clay : LauncherTheme.chip))
+                .foregroundStyle(emphasized ? LauncherTheme.onClay : LauncherTheme.text)
         case .pill(let title, let prominent):
             Text(title)
                 .font(.system(size: 12, weight: .semibold))
@@ -517,6 +533,10 @@ private struct ResultIcon: View {
         case .file(let path):
             Image(nsImage: IconCache.icon(forFile: path))
                 .resizable()
+        case .claude:
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .fill(LauncherTheme.clay.opacity(0.16))
+                .overlay(ClaudeSpark().fill(LauncherTheme.clay).frame(width: 16, height: 16))
         }
     }
 }

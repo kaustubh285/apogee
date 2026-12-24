@@ -8,6 +8,7 @@ final class Services {
     let systemMonitor = SystemMonitor()
     let sensorMonitor = SensorMonitor()
     let audioController = AudioController()
+    let claude = ClaudeMonitor(folder: ClaudeStore.folder(in: Services.supportFolder))
 
     let appIndex = AppIndex()
     let launchCounts = LaunchCounts(fileURL: Services.supportFolder.appendingPathComponent("launch-counts.json"))

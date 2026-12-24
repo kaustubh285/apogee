@@ -313,8 +313,13 @@ private func system(log: Log = Log(), outcome: TerminateOutcome = .sent) -> Syst
         #expect(mode(url) == 0o600)
         #expect(mode(folder) == 0o700)
         try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: url.path)
+        // A subfolder (the default Notes folder) must stay openable: files get 0600, folders 0700.
+        let sub = folder.appendingPathComponent("Notes")
+        try FileManager.default.createDirectory(at: sub, withIntermediateDirectories: true)
+        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: sub.path)
         PrivateFile.lockDown(folder: folder)
         #expect(mode(url) == 0o600)
+        #expect(mode(sub) == 0o700)
     }
 }
 

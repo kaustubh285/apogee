@@ -4,6 +4,7 @@ import SwiftUI
 
 struct SettingsView: View {
     @ObservedObject var model: SettingsModel
+    @ObservedObject var claude: ClaudeMonitor
     let dataFolder: URL
     let notes: NoteLibrary
     let editSnippets: () -> Void
@@ -29,6 +30,7 @@ struct SettingsView: View {
             answers
             display
             notesSection
+            claudeSection
             notch
             data
         }
@@ -185,6 +187,36 @@ struct SettingsView: View {
         if panel.runModal() == .OK, let url = panel.url { model.update { $0.notesFolder = url.path } }
     }
 
+    // MARK: Claude Code
+
+    private var claudeSection: some View {
+        Section {
+            LabeledContent("Hooks") {
+                Text(hooksLabel).foregroundStyle(claude.hooks == .installed ? Color.secondary : Color.orange)
+            }
+            HStack {
+                Button(claude.hooks == .notInstalled ? "Install hooks" : "Reinstall hooks") { claude.installHooks() }
+                Button("Remove hooks") { claude.removeHooks() }.disabled(claude.hooks == .notInstalled)
+            }
+            if let error = claude.hooksError {
+                Text(error).font(.caption).foregroundStyle(.red)
+            }
+        } header: {
+            Text("Claude Code")
+        } footer: {
+            Text("Adds six small hooks to ~/.claude/settings.json (your other settings are kept, and the first time a copy is saved as settings.json.apogee-backup). Each one tells Apogee a session started, needs you, or finished. Prompts are shortened to one line and stay in the data folder. Turn the source off above and nothing is recorded.")
+        }
+        .onAppear { claude.refreshHooks() }
+    }
+
+    private var hooksLabel: String {
+        switch claude.hooks {
+        case .installed: "Installed"
+        case .outdated: "Installed for another copy of Apogee. Reinstall to fix."
+        case .notInstalled: "Not installed"
+        }
+    }
+
     // MARK: Notch
 
     private var notch: some View {
@@ -233,13 +265,15 @@ struct SettingsView: View {
 final class SettingsController {
     private var window: NSWindow?
     private let model: SettingsModel
+    private let claude: ClaudeMonitor
     private let dataFolder: URL
     private let notes: NoteLibrary
     private let editSnippets: () -> Void
     private let editQuicklinks: () -> Void
 
-    init(model: SettingsModel, dataFolder: URL, notes: NoteLibrary, editSnippets: @escaping () -> Void, editQuicklinks: @escaping () -> Void) {
+    init(model: SettingsModel, claude: ClaudeMonitor, dataFolder: URL, notes: NoteLibrary, editSnippets: @escaping () -> Void, editQuicklinks: @escaping () -> Void) {
         self.model = model
+        self.claude = claude
         self.dataFolder = dataFolder
         self.notes = notes
         self.editSnippets = editSnippets
@@ -248,7 +282,7 @@ final class SettingsController {
 
     func show() {
         if window == nil {
-            let host = NSHostingController(rootView: SettingsView(model: model, dataFolder: dataFolder, notes: notes,
+            let host = NSHostingController(rootView: SettingsView(model: model, claude: claude, dataFolder: dataFolder, notes: notes,
                                                                   editSnippets: editSnippets, editQuicklinks: editQuicklinks))
             let w = NSWindow(contentViewController: host)
             w.title = "Apogee Settings"
