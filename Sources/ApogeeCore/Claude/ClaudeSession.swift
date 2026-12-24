@@ -158,7 +158,8 @@ extension ClaudeSession {
         case "SessionStart":
             if existing == nil { set(.idle, nil) }
         case "UserPromptSubmit":
-            if let title = Self.oneLine(event.prompt, limit: 70), title.count >= 12 || session.title == nil { session.title = title }
+            // Background-task notices and other tagged system text ("<task-notification>") are not a task name.
+            if !Self.isSystemText(event.prompt), let title = Self.oneLine(event.prompt, limit: 70), title.count >= 12 || session.title == nil { session.title = title }
             set(.working, nil)
         case "Notification":
             // "Waiting for your input" comes a minute after a session finishes: not worth interrupting for.
@@ -175,6 +176,15 @@ extension ClaudeSession {
         }
         session.updatedAt = now
         return (session, true)
+    }
+
+    /// Text Claude Code injects as a prompt, which starts with an XML-style tag such as `<task-notification>`.
+    static func isSystemText(_ text: String?) -> Bool {
+        guard let text else { return false }
+        let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard t.hasPrefix("<"), let close = t.firstIndex(of: ">") else { return false }
+        let name = t[t.index(after: t.startIndex)..<close]
+        return !name.isEmpty && name.count <= 40 && name.allSatisfy { $0.isLetter || $0 == "-" || $0 == "_" || $0 == "/" }
     }
 
     static func oneLine(_ text: String?, limit: Int) -> String? {

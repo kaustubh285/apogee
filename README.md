@@ -19,6 +19,12 @@ Apogee is one text field that opens apps, does math, converts units, currency an
 
 It is a personal tool, built to replace Spotlight and Raycast for one person, so it leaves out window management and clipboard history on purpose.
 
+<p align="center">
+  <img src="docs/screenshots/apogee-search-sys.png" width="640" alt="The launcher after typing sys: CPU, memory, network and battery readouts, and the top processes">
+  <br>
+  <sub>Type <code>sys</code> for live CPU, memory, network, battery and the top processes.</sub>
+</p>
+
 ## Contents
 
 [Quick start](#quick-start) · [Try these](#try-these) · [Keys](#keys) · [Claude Code](#claude-code-sessions) · [The notch](#the-notch) · [Notes](#notes) · [Settings](#settings) · [Privacy](#privacy-and-security) · [Development](#development)
@@ -33,6 +39,10 @@ cd apogee
 scripts/make-signing-identity.sh   # once: a local certificate, so permissions survive rebuilds
 scripts/install.sh                 # builds, installs to ~/Applications/Apogee.app, and launches
 ```
+
+<p align="center">
+  <img src="docs/screenshots/apogee-menu-bar.png" width="300" alt="The Apogee menu bar menu: Open Launcher, Settings, Show Welcome, Launch at Login, Quit">
+</p>
 
 Then press **⌥Space**. On the first launch the notch pulses once and a small card shows the three things to know. Turn on **Launch at Login** from the menu bar icon (do it from `~/Applications`, not the build folder).
 
@@ -84,6 +94,12 @@ Apogee can show your Claude Code sessions, so you know which one needs you witho
 | Notch | A clay spark in a wing on the left. It breathes twice, then holds still. Hover to read the one-line ask |
 | Footer | The same signal, so the two surfaces tell one story |
 
+<p align="center">
+  <img src="docs/screenshots/notch-passive.png" width="420" alt="The closed notch with a clay Claude spark in its left wing">
+  <br>
+  <sub>The notch while a Claude session needs you or has just finished.</sub>
+</p>
+
 **To turn it on:** open Settings, find Claude Code, click **Install hooks**, then start a new Claude Code session (running sessions do not pick up new hooks).
 
 <details>
@@ -111,6 +127,12 @@ The notch is ambient. It never takes input, and clicking it opens the launcher. 
 | Camera in use | A mint dot beside it. macOS gives no public way to say which app, so it never guesses |
 | Claude needs you | A clay spark in the left wing |
 | Hover | After about 120 ms, a glance: who is using the mic or camera (otherwise the date), battery, and one row of CPU, memory and network |
+
+<p align="center">
+  <img src="docs/screenshots/notch-active.png" width="420" alt="The notch glance: the date, battery, CPU, memory and network">
+  <br>
+  <sub>Hover for the glance.</sub>
+</p>
 
 The menu bar icon mirrors the mic and camera dots. Mic attribution uses Core Audio process objects (macOS 14.2+), maps helper processes to their parent app, and ignores Siri's always-on listening.
 
@@ -219,6 +241,10 @@ A note is named like `2026-12-24 0930 pick up the lab results Friday.md`. Apps a
 ## Settings
 
 Open them from the menu bar icon (⌘,) or type `prefs` in the launcher. Every change saves at once and takes effect immediately.
+
+<p align="center">
+  <img src="docs/screenshots/apogee-settings.png" width="460" alt="The Apogee Settings window: General, and a switch for each source the launcher searches">
+</p>
 
 | Section | What you can change |
 |---|---|

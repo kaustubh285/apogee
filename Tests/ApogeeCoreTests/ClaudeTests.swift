@@ -83,6 +83,17 @@ struct ClaudeSessionTests {
         #expect(r.session?.state == .working)
     }
 
+    @Test func systemTextIsNotATaskName() {
+        let s = ClaudeSession(id: "s1", cwd: "/p/notch", title: "Refactor notch hover timing", state: .working, stateSince: t0, updatedAt: t0)
+        let kept = ClaudeSession.apply(event("UserPromptSubmit", prompt: "<task-notification>\nbackground task finished"), to: s, now: t0 + 5, host: nil)
+        #expect(kept.session?.title == "Refactor notch hover timing")
+        let fresh = ClaudeSession.apply(event("UserPromptSubmit", prompt: "<system-reminder>something</system-reminder>"), to: nil, now: t0, host: nil)
+        #expect(fresh.session?.title == nil)
+        #expect(fresh.session?.displayTitle == "notch")
+        #expect(ClaudeSession.isSystemText("Fix the <div> layout") == false)
+        #expect(ClaudeSession.isSystemText("<3 this feature") == false)
+    }
+
     @Test func longPromptsAreShortened() {
         let r = ClaudeSession.apply(event("UserPromptSubmit", prompt: String(repeating: "word ", count: 60)), to: nil, now: t0, host: nil)
         #expect((r.session?.title?.count ?? 0) <= 70)
