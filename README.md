@@ -1,120 +1,240 @@
-# Apogee
+<p align="center">
+  <img src="docs/icon.png" width="128" alt="Apogee icon: a tilted orbit with a bright point at its highest spot">
+</p>
 
-A personal launcher for macOS, with a small ambient notch. (It was called Notch until Dec 21, 2026; its data folder is moved over on first launch.) **⌥Space** opens a Spotlight-style launcher: apps, math, currency, time zones, snippets, and typed commands for audio and system info. The notch at the top of the screen stays on as a status strip: mic and camera dots, and a hover glance.
+<h1 align="center">Apogee</h1>
 
-## Run
+<p align="center">
+  A fast, private launcher for macOS, with a small ambient notch.<br>
+  Press <b>⌥Space</b>, type, press <b>↵</b>.
+</p>
 
-Requires macOS 14+ and Swift 6 (Command Line Tools is enough, no Xcode needed).
+<p align="center">
+  macOS 14+ · Swift 6 · No accounts, no telemetry · Plain files you own
+</p>
+
+---
+
+Apogee is one text field that opens apps, does math, converts units, currency and time zones, finds your notes, runs system commands, and keeps an eye on your Claude Code sessions. The notch at the top of the screen stays on as a quiet status strip: a dot when the mic or camera is live, a spark when Claude needs you.
+
+It is a personal tool, built to replace Spotlight and Raycast for one person, so it leaves out window management and clipboard history on purpose.
+
+## Contents
+
+[Quick start](#quick-start) · [Try these](#try-these) · [Keys](#keys) · [Claude Code](#claude-code-sessions) · [The notch](#the-notch) · [Notes](#notes) · [Settings](#settings) · [Privacy](#privacy-and-security) · [Development](#development)
+
+## Quick start
+
+You need macOS 14 or later and the Swift 6 command line tools. Xcode is not required.
 
 ```sh
-scripts/run.sh          # debug build, bundle into build/Apogee.app, relaunch
-scripts/bundle.sh       # release build into build/Apogee.app
-scripts/make-icon.swift # redraws Resources/AppIcon.icns (an orbit with a bright point at its highest spot)
-scripts/test.sh         # unit tests (Swift Testing; works with Command Line Tools only)
+git clone git@github.com:kaustubh285/apogee.git
+cd apogee
+scripts/make-signing-identity.sh   # once: a local certificate, so permissions survive rebuilds
+scripts/install.sh                 # builds, installs to ~/Applications/Apogee.app, and launches
 ```
 
-```sh
-scripts/make-signing-identity.sh   # once: a local certificate so Bluetooth and Accessibility grants survive rebuilds
-scripts/install.sh                 # release build into ~/Applications/Apogee.app and launch it
-```
+Then press **⌥Space**. On the first launch the notch pulses once and a small card shows the three things to know. Turn on **Launch at Login** from the menu bar icon (do it from `~/Applications`, not the build folder).
 
-`run.sh` and `bundle.sh` sign with that certificate when it exists (it lives in its own keychain, `notch-signing.keychain-db`, with an empty password; your login keychain is not touched) and fall back to an ad-hoc signature otherwise. Grant permissions once to the installed copy.
+## Try these
 
-Menu bar icon: Open Launcher, Settings… (⌘,), Show Welcome, **Launch at Login** (checked when on; uses `SMAppService`, so it appears under System Settings, General, Login Items) and Quit. Launch at login points at the app's current path, so turn it on from `~/Applications/Apogee.app`, not the build folder.
+Type any of these into the launcher.
 
-## Interaction
-
-| Action | Result |
+| You type | You get |
 |---|---|
-| ⌥Space | Toggles the launcher |
-| Hover the notch | The glance opens after ~120 ms: a header (mic and camera users, or the date, plus battery) and one row of CPU, memory and network |
-| Click the notch or the glance | Opens the launcher |
-| Move the cursor away, or click elsewhere | Closes the glance |
+| `saf` or `vsc` | Safari, or Visual Studio Code. Matches prefixes, word starts and subsequences, ranked by how often you launch them |
+| `12*(3+4)`, `20% of 150`, `sqrt(144)` | The answer, as a card. ↵ copies it |
+| `5 km in miles`, `72 f to c`, `1 gib to mb` | Unit conversion |
+| `dec 25`, `in 3 weeks`, `2 months ago` | How far away a date is, or the date an offset lands on |
+| `100 usd to gbp`, `$20 to eur` | Currency, with the rate and its date. Works offline |
+| `time tokyo`, `time sf` | Local time there, and the gap from your home city |
+| `vol 40`, `mute`, `out airpods`, `bt` | Volume slider, outputs and inputs, headphones with battery |
+| `sys`, `ports`, `kill chrome` | CPU, memory and network, listening ports, and a careful process quitter |
+| `wifi`, `dark mode`, `privacy`, `login items` | The matching System Settings pane |
+| `n pick up the lab results Friday` | Saves a note. Any words from a note find it again |
+| `snip add kdw https://your-link` | A text snippet you can paste anywhere |
+| `link add docs developer.apple.com` | A quicklink. `yt lofi beats` searches YouTube |
+| `claude` | Your Claude Code sessions |
+| `prefs` | Opens Settings |
 
-On a Mac without a notch (or on an external display), it draws a notch-sized pill at the top center. 
+Anything that matches nothing falls back to a web search.
 
-On the first launch the notch pulses once and a small card appears (⌥Space, Hover, Type). ↵, Esc or a click dismisses it. It shows once (a `welcomeShown` flag in UserDefaults); **Show Welcome** reopens it, and `defaults delete dev.kd.apogee welcomeShown` resets it.
+## Keys
 
-## Launcher
+| Key | Does |
+|---|---|
+| ⌥Space | Open or close the launcher (changeable in Settings) |
+| ↑ ↓ | Move through results |
+| ↵ | Run the selected row |
+| ⌘↵ | The secondary action (reveal in Finder, dismiss a Claude row, save and pin a note) |
+| ⌥↵ | The alternate action (paste a snippet or note into the app you came from) |
+| Esc, or click elsewhere | Close |
 
-⌥Space opens a centered panel on the screen the cursor is on. ↑↓ move, ↵ runs, ⌘↵ runs the secondary action (reveal in Finder), ⌥↵ the alternate (paste a snippet), Esc, a click elsewhere or ⌥Space again closes. A footer shows the keys for the selected row. Results are, in order: snippets, quicklinks, commands, math, units, dates, currency, time, apps, System Settings panes, notes, and a web search when nothing matched.
+A footer always shows the keys for the selected row. Reopening within 90 seconds brings back your last search, selected, so typing replaces it.
 
-**Apps.** Type a few letters, ↵ opens. Matching is prefix, then word starts (`vsc`), then subsequence, ranked by launch count. The empty query shows the 8 most-launched apps. The app list is rebuilt in the background each time the panel opens. Launch counts (not queries) are kept in `~/Library/Application Support/Apogee/launch-counts.json`.
+The empty launcher shows, from the top: your Claude sessions, your pinned notes, then your most-launched apps. The search field shows the date and battery, and the footer shows CPU and memory, sampled only while the panel is open.
 
-**Quick answers** show as a large card; ↵ copies the value, the chip flips to "✓ Copied" for about 0.6 s, then the panel closes.
+## Claude Code sessions
+
+Apogee can show your Claude Code sessions, so you know which one needs you without switching windows.
+
+| Where | What you see |
+|---|---|
+| Launcher | A row per session, most urgent first: the task (from your latest prompt), what it wants or how long it has been running, and a tag (Needs you, Working, Done). ↵ brings forward the app it runs in. ⌘↵ dismisses the row |
+| Notch | A clay spark in a wing on the left. It breathes twice, then holds still. Hover to read the one-line ask |
+| Footer | The same signal, so the two surfaces tell one story |
+
+**To turn it on:** open Settings, find Claude Code, click **Install hooks**, then start a new Claude Code session (running sessions do not pick up new hooks).
+
+<details>
+<summary>How it works, and what it touches</summary>
+
+- Claude Code runs `Apogee --claude-hook` on six events: SessionStart, UserPromptSubmit, Notification, PostToolUse, Stop and SessionEnd. That tiny process reads the event from stdin, updates one file per session in `~/Library/Application Support/Apogee/claude/sessions/` (mode `0600`), and exits in a few milliseconds. It prints nothing and always exits 0, so it can never block or break a session.
+- Apogee watches that folder. There is no polling.
+- PostToolUse only does anything while a session is waiting on you. It is how Apogee learns that you approved.
+- Stored per session: the folder, the app it runs in, the state, the permission message, and your latest prompt cut to one line of 70 characters. Finished sessions disappear after 6 hours, anything untouched after a day, and SessionEnd removes the file.
+- Install adds the six hooks to `~/.claude/settings.json` and keeps everything else. The first time, your original is copied to `settings.json.apogee-backup`. Remove hooks takes out only Apogee's entries. A file that is not valid JSON is never touched.
+- Moving the app changes the hook path. Settings then shows "Reinstall hooks".
+- Switch the source off in Settings and the hook stops writing entirely.
+- Not built yet: an Allow and Deny card for answering permission prompts from the notch. It needs a blocking permission hook.
+
+</details>
+
+## The notch
+
+The notch is ambient. It never takes input, and clicking it opens the launcher. On a Mac without a notch, or on an external display, it draws a notch-sized pill at the top center.
+
+| State | What it does |
+|---|---|
+| Closed | A black pill that matches the physical notch |
+| Mic in use | An amber dot in the right wing, where macOS puts its own indicator |
+| Camera in use | A mint dot beside it. macOS gives no public way to say which app, so it never guesses |
+| Claude needs you | A clay spark in the left wing |
+| Hover | After about 120 ms, a glance: who is using the mic or camera (otherwise the date), battery, and one row of CPU, memory and network |
+
+The menu bar icon mirrors the mic and camera dots. Mic attribution uses Core Audio process objects (macOS 14.2+), maps helper processes to their parent app, and ignores Siri's always-on listening.
+
+Everything here is event-driven. Sensors use Core Audio and CoreMediaIO listeners, sessions use a folder watcher, and system readouts are sampled only while the glance or launcher is on screen. Every timer is off otherwise.
+
+## Everything the launcher can do
+
+<details>
+<summary><b>Apps</b></summary>
+
+Type a few letters and press ↵. Matching goes prefix, then word starts (`vsc`), then subsequence, ranked by launch count. The app list is rebuilt in the background each time the panel opens. Launch counts (never queries) are kept in `launch-counts.json`.
+
+</details>
+
+<details>
+<summary><b>Quick answers: math, units, dates, currency, time</b></summary>
+
+Answers show as a large card. ↵ copies the value, the chip flips to "✓ Copied" for about 0.6 seconds, and the panel closes.
+
+| Type | Details |
+|---|---|
+| `12*(3+4)`, `100 + 10%`, `2^10`, `1,000 * 2` | A hand-written parser, no `NSExpression` |
+| `5 km`, `72 f to c`, `90 min to h` | Length, mass, volume, speed, temperature, data and time. With no target, `5 km` goes to the matching US unit (and back). Time and data need a target |
+| `dec 25`, `jan 1 2026`, `10 days from now` | `dec 25`, `25 dec`, `12/25/2026` (US order) or `2026-12-25`. A bare date shows days until it (or ago); with no year it is the next one. A bare `12/25` stays a calculation |
+| `100 usd to gbp`, `50 eur in inr`, `100 usd` | `100 usd` converts to your home currency |
+| `time tokyo`, `time in new york`, `time tokyo, sf` | Local time, day offset and gap from home |
+
+Rates come from [ExchangeRate-API](https://www.exchangerate-api.com)'s free open endpoint (no key, daily rates, 3 second timeout, fetched only when the panel opens). They refresh when over a day old, are cached in `rates.json`, and show their date. Each download is sanity-checked, so a rate that jumps more than 50% overnight keeps the saved value.
+
+</details>
+
+<details>
+<summary><b>Audio, Bluetooth and system commands</b></summary>
 
 | Type | You get |
 |---|---|
-| `12*(3+4)`, `20% of 150`, `100 + 10%`, `2^10`, `sqrt(144)`, `1,000 * 2` | The result. Hand-written parser, no `NSExpression` |
-| `5 km in miles`, `72 f to c`, `10 lb to kg`, `1 gib to mb`, `5 km` | Unit conversions: length, mass, volume, speed, temperature, data, time. With no target, `5 km` goes to the matching US unit (and back). Time and data need a target (`90 min to h`) |
-| `dec 25`, `jan 1 2026`, `in 3 weeks`, `2 months ago`, `10 days from now` | Date math. A bare date shows the days until it (or ago, if it is past); without a year it is the next one. Dates are `dec 25`, `25 dec`, `12/25/2026` (US order) or `2026-12-25`. A bare `12/25` stays a calculation. The offsets show the date they land on |
-| `100 usd to gbp`, `50 eur in inr`, `$20 to eur`, `100 usd` (to your home currency) | The converted amount, the rate and the rate date |
-| `time tokyo`, `time in new york`, `time tokyo, sf`, `time` | Local time, day offset, gap from your home city |
-
-Currency rates come from [ExchangeRate-API](https://www.exchangerate-api.com)'s free open endpoint (no key, daily rates, 3 second timeout, only when the panel opens). They refresh when over a day old or when the provider has published new ones, are cached in `rates.json`, and show the rate date. Conversions work offline.
-
-**Commands.**
-
-| Type | You get |
-|---|---|
-| `vol`, `vol 40` | A volume slider row. ← → adjust by 5, drag it, or ↵ to set the typed number (plain `vol`: ↵ mutes) |
+| `vol`, `vol 40` | A volume slider row. ← → adjust by 5, or drag it, or ↵ sets the typed number (plain `vol`: ↵ mutes) |
 | `mute` | Mutes or unmutes the current output |
-| `out`, `in` (also `mic`) | Output or input devices; ↵ switches. A name after it filters, e.g. `out airpods` |
-| `bt` (also `headphones`, `airpods`) | Paired headphones with battery and a Connect or Disconnect button; ↵ toggles |
-| `sys` (also `cpu`) | CPU, memory, network and battery readouts, plus the top 3 processes |
+| `out`, `in` (also `mic`) | Output or input devices. ↵ switches, and a name filters (`out airpods`) |
+| `bt` (also `headphones`, `airpods`) | Paired headphones with battery and a Connect or Disconnect button |
+| `sys` (also `cpu`) | CPU, memory, network and battery, plus the top 3 processes |
 | `ports` | Listening TCP ports. ↵ opens `http://localhost:<port>`, ⌘↵ quits the process |
-| `kill <name>` | Matching processes. ↵ arms (row turns red, "Press ↵ again to quit"), a second ↵ within 3 s sends SIGTERM, only if the PID still belongs to the process that was listed |
+| `kill <name>` | Matching processes. The first ↵ arms it (the row turns red), a second within 3 seconds sends SIGTERM, only if the PID still belongs to the process listed |
 
-- Outputs without a mute control (many Bluetooth headsets) mute by dropping to 0 and restore the previous level on unmute.
-- Bluetooth: connect and disconnect use IOBluetooth (as `blueutil` does); battery comes from `system_profiler -json SPBluetoothDataType` (AirPods left/right/case, or a single level) and is read when `bt` is typed. macOS asks for Bluetooth permission the first time. AirPods noise control and similar need Apple's private accessory protocol, so they are not included.
-- `ports` lists TCP listeners owned by the current user. Ports at 49152 and above and macOS daemons (AirPlay's ControlCenter on :5000/:7000, rapportd) are hidden. A globe icon marks ports open on all interfaces.
-- The process and port lists come from `ps` and `lsof`, loaded in the background when you type the command, so rows fill in a moment later.
+- Outputs with no mute control (many Bluetooth headsets) mute by dropping to 0 and restore the old level on unmute.
+- Bluetooth connect and disconnect use IOBluetooth, as `blueutil` does. Battery comes from `system_profiler` and is read when you type `bt`. macOS asks for Bluetooth permission on first use. AirPods noise control needs Apple's private protocol, so it is left out.
+- `ports` lists TCP listeners owned by you. Ports at 49152 and above and macOS daemons (AirPlay on :5000 and :7000, rapportd) are hidden. A globe marks ports open on all interfaces.
+- Process and port lists come from `ps` and `lsof`, loaded in the background, so rows fill in a moment later.
+- Core macOS processes (`launchd`, `WindowServer`, `loginwindow` and similar) are listed but cannot be quit from here.
 - `notes` and `system` are deliberately not commands, so they still launch the Notes and System Settings apps.
 
-**System Settings.** Type the name of a pane, or a word for it, and ↵ opens it directly: `wifi`, `bluetooth`, `sound`, `dock`, `battery`, `dark mode`, `login items`, `update`, `storage`, `keyboard`, and the privacy lists (`microphone`, `camera`, `accessibility`, `screen recording`, `full disk`). Matching is on word starts only, and at least two letters, so it stays out of the way of app names. Apps rank first. These use `x-apple.systempreferences:` links, which macOS can change between versions; a link it does not know just opens System Settings. `system settings` itself still launches the app.
+</details>
 
-**Notes.** There is no notes window and no editor. Notes are plain `.md` files you capture and find from the launcher.
+<details>
+<summary><b>System Settings panes</b></summary>
 
-- **Save:** `n pick up the lab results Friday` and ↵ saves a new note (`note` works too) and closes the panel. Any similar notes already saved show underneath, so a repeat is easy to spot. A note is named like `2026-12-24 0930 pick up the lab results Friday.md` and holds the text you typed.
-- **Find:** type any words from a note (three letters or more) and it shows as a row: the first line as the title, an excerpt around your words, and the date. Every word is matched as a word start, so `lab res` finds "lab results". ↵ copies the whole note, ⌘↵ opens it in your editor, ⌥↵ pastes it into the app you came from. Apps always rank above notes, and the web search row steps aside when a note matches.
-- **Recent:** `n` alone lists your five latest notes.
-- **Pinned:** pinned notes lead the empty launcher, above your most-launched apps (up to three, so the apps stay in view). `n pin` lists recent notes and `n pin words` matching ones: ↵ pins or unpins. ⌘↵ on a new note (`n …`) saves and pins it in one go. Pinned notes show a filled pin icon wherever they appear. Pins are a list of file paths in `pinned-notes.json`; a pinned note that is deleted or moved just stops showing.
-- **Fast on any size:** nothing reads your notes while you type. The text lives in an SQLite full-text index (the SQLite that ships with macOS) in the data folder, `notes-index.sqlite`, which is brought up to date in the background each time the launcher opens: only notes whose size or date changed are read again. A search takes well under a millisecond, and a new note is searchable at once. Notes over 5 MB are skipped, and it stops at 20,000 files. The index can be deleted at any time; it is rebuilt.
-- **Your files stay yours:** the default folder is `~/Library/Application Support/Apogee/Notes/`, but Settings can point at any folder of `.md` and `.txt` files, such as an Obsidian vault (subfolders included, hidden files skipped). Apogee only adds new files there, never edits or deletes yours. They are ordinary files, so `grep`, `rg` and any editor work on them.
+Type a pane's name or a word for it and press ↵ to open it directly: `wifi`, `bluetooth`, `sound`, `dock`, `battery`, `dark mode`, `login items`, `update`, `storage`, `keyboard`, and the privacy lists (`microphone`, `camera`, `accessibility`, `screen recording`, `full disk`).
 
-**Snippets.** `~/Library/Application Support/Apogee/snippets.json` maps a trigger to text (created with two examples on first run, re-read each time the panel opens). Typing an exact trigger, such as `kdw`, shows the snippet: ↵ copies it, ⌥↵ pastes it into the app you came from. `{date}` and `{time}` expand when you use it. Triggers match exactly and win over apps, so keep them short and unlike app names, or prefix them (`;kdw`).
+Matching is on word starts only and needs two letters, so it stays out of the way of app names. Apps rank first. These use `x-apple.systempreferences:` links, which macOS can change between versions. A link it does not know just opens System Settings.
+
+</details>
+
+<details>
+<summary><b>Snippets</b></summary>
+
+`snippets.json` maps a trigger to text. Typing an exact trigger such as `kdw` shows the snippet: ↵ copies it, ⌥↵ pastes it into the app you came from. `{date}` and `{time}` expand when you use it. Triggers win over apps, so keep them short and unlike app names, or prefix them (`;kdw`).
 
 - `snip add kdw https://your-link` adds one. Copy something and type `snip add kdw` to use the clipboard, which is read only when you press ↵.
-- `snip remove kdw` removes one (↵ on the row; nothing is deleted before that), `snip` lists them all, and `snip edit` opens the JSON file (the way to write multi-line snippets).
-- The first ⌥↵ asks for Accessibility permission, once, to send ⌘V. Without it the text is still copied, so you can paste yourself. Nothing watches your keystrokes.
+- `snip remove kdw` removes one (nothing is deleted before you press ↵). `snip` lists them. `snip edit` opens the file, which is the way to write multi-line snippets.
+- The first ⌥↵ asks for Accessibility permission, once, to send ⌘V. Without it the text is still copied. Nothing watches your keystrokes.
 
-**Quicklinks.** `~/Library/Application Support/Apogee/links.json` maps a trigger to a web address (seeded with `gh`, `cal` and `yt`). An exact trigger shows the link: ↵ opens it, ⌘↵ copies the address. A URL containing `%s` takes a search, so `yt lofi beats` opens YouTube results for it. `link add docs developer.apple.com` adds one (a missing `https://` is filled in, and only web addresses are accepted), `link remove docs` removes one, `link` lists them, `link edit` opens the file. Nothing is fetched; Apogee only hands the URL to your browser.
+</details>
 
-**Claude Code sessions.** With the hooks installed (Settings, Claude Code, Install hooks), your sessions appear above everything else in the empty launcher, ordered by who needs you first: a clay spark tile, the task (from your latest prompt), what it wants or how long it has been running, and a tag (Needs you, Working, Done). ↵ brings forward the app the session runs in (Terminal, iTerm, VS Code), ⌘↵ dismisses the row. `claude` lists them all (or says how to install the hooks), and a project or task name finds one. The notch grows a wing with a clay spark when a session needs you or has finished, breathing twice and then holding still. Hovering shows the one-line ask, and the launcher footer shows the same signal. The spark clears when the session moves on, or (for a finished one) once you open the launcher.
+<details>
+<summary><b>Quicklinks</b></summary>
 
-- **How it works:** Claude Code runs `Apogee --claude-hook` on six events (SessionStart, UserPromptSubmit, Notification, PostToolUse, Stop, SessionEnd). That tiny process reads the event from stdin, updates one file per session in `~/Library/Application Support/Apogee/claude/sessions/` (`0600`), and exits in a few milliseconds without printing anything, so it can never block or break a session. Apogee watches that folder, so there is no polling. `PostToolUse` only does anything while a session is waiting on you (it is how Apogee learns you approved).
-- **What is stored:** the folder, the app it runs in, the state, the permission message, and your latest prompt cut to one line of 70 characters. Finished sessions disappear after 6 hours, anything untouched after a day, and `SessionEnd` removes the file. Switch the source off in Settings and the hook stops writing at all.
-- **Your Claude settings:** Install adds the six hooks to `~/.claude/settings.json` and keeps everything else in it. The first time, the original is copied to `settings.json.apogee-backup`. Remove hooks takes only Apogee's entries out. A file that is not valid JSON is never touched. Moving or reinstalling the app changes its path, and Settings then shows "Reinstall hooks".
-- **Not yet:** the design's Allow and Deny card (answering a permission prompt from the notch). That needs a blocking permission hook, which is a bigger step.
+`links.json` maps a trigger to a web address (seeded with `gh`, `cal` and `yt`). ↵ opens it, ⌘↵ copies the address. An address containing `%s` takes a search, so `yt lofi beats` opens YouTube results.
 
-**At a glance.** The empty field shows the date and battery on its right, and the footer shows CPU and memory on the right, sampled only while the panel is open.
+`link add docs developer.apple.com` adds one (a missing `https://` is filled in, and only web addresses are accepted). `link remove docs` removes one, `link` lists them, `link edit` opens the file. Nothing is fetched. Apogee only hands the address to your browser.
 
-**Query memory.** Reopening the launcher within 90 seconds brings back the last query, selected so typing replaces it. It is kept after dismissing the panel or copying a quick answer, and dropped after launching an app or a web search. It lives in memory only.
+</details>
+
+## Notes
+
+There is no notes window and no editor. Notes are plain `.md` files you capture and find from the launcher.
+
+| Do | How |
+|---|---|
+| Save | `n pick up the lab results Friday`, then ↵ (`note` works too). Similar saved notes show underneath, so repeats are easy to spot |
+| Save and pin | ⌘↵ on that row |
+| Find | Type any words from a note (3 letters or more). `lab res` finds "lab results". ↵ copies the note, ⌘↵ opens it, ⌥↵ pastes it |
+| Recent | `n` alone lists your five latest notes |
+| Pin or unpin | `n pin` or `n pin words`, then ↵. Pinned notes lead the empty launcher (up to three, so your apps stay in view) |
+
+A note is named like `2026-12-24 0930 pick up the lab results Friday.md`. Apps always rank above notes, and the web search row steps aside when a note matches.
+
+<details>
+<summary>Speed, and where your files live</summary>
+
+- Nothing reads your notes while you type. The text lives in an SQLite full-text index (the SQLite that ships with macOS) in `notes-index.sqlite`, brought up to date in the background each time the launcher opens. Only notes whose size or date changed are read again. A search takes well under a millisecond, and a new note is searchable at once. Notes over 5 MB are skipped, and it stops at 20,000 files. The index can be deleted at any time and is rebuilt.
+- The default folder is `~/Library/Application Support/Apogee/Notes/`. Settings can point at any folder of `.md` and `.txt` files, such as an Obsidian vault (subfolders included, hidden files skipped). Apogee only adds new files there. It never edits or deletes yours, so `grep`, `rg` and any editor work on them.
+- Pins are a list of file paths in `pinned-notes.json`. A pinned note that is deleted or moved just stops showing.
+
+</details>
 
 ## Settings
 
-Open them from the menu bar icon (Settings…, ⌘,) or by typing `prefs` (or `apogee`) in the launcher. Every change is saved the moment you make it and takes effect at once.
+Open them from the menu bar icon (⌘,) or type `prefs` in the launcher. Every change saves at once and takes effect immediately.
 
-- **General:** launch at login, the shortcut (⌥Space, ⌃Space, ⌥⌘Space or ⌃⌥Space; ⌘Space is Spotlight's, and you are told if another app already owns your pick), and how long the last search is remembered (off, 30 s, 90 s, 5 min).
-- **What the launcher searches:** a switch for each source: apps, snippets, quicklinks, audio and Bluetooth, system info and ports, System Settings panes, calculator, units, dates, currency, time zones and web search. A switched-off source stays quiet; its data is kept.
-- **Answers:** home currency, home time zone, whether to download exchange rates, and the web search engine (Google, DuckDuckGo, Bing, Brave, Kagi or your own address with `%s`).
-- **In the launcher:** the date and battery in the empty field, and CPU and memory in the footer.
-- **Notes:** the folder (Apogee's own, or any folder you choose), and how many notes are indexed.
-- **Claude Code:** install or remove the hooks, and whether sessions show at all (the Claude Code sessions source above).
-- **Notch:** show the notch at all, glance on hover (off: no mouse tracking at all, only a click on the notch is noticed), and whether to watch for the mic and camera (off: Apogee stops checking, and the dots, menu bar icon and footer signal go quiet).
-- **Your data:** buttons to open the data folder and to edit snippets and quicklinks, and Restore default settings (asks first; snippets, quicklinks and launch counts are kept).
+| Section | What you can change |
+|---|---|
+| General | Launch at login, the shortcut (⌥Space, ⌃Space, ⌥⌘Space or ⌃⌥Space), and how long the last search is remembered. ⌘Space is Spotlight's, and you are told if another app already owns your pick |
+| What the launcher searches | A switch per source. A switched-off source stays quiet and keeps its data |
+| Answers | Home currency, home time zone, the daily rates download, and the web search engine (Google, DuckDuckGo, Bing, Brave, Kagi, or your own address with `%s`) |
+| In the launcher | The date and battery in the field, CPU and memory in the footer |
+| Notes | The folder, and how many notes are indexed |
+| Claude Code | Install or remove the hooks |
+| Notch | Show it at all, glance on hover (off: no mouse tracking, only a click is noticed), and mic and camera watching (off: Apogee stops checking) |
+| Your data | Open the data folder, edit snippets and quicklinks, and Restore default settings (asks first, and keeps your snippets, quicklinks and launch counts) |
 
-It is all one plain file, `~/Library/Application Support/Apogee/settings.json`, which you can also edit by hand (it is re-read each time the launcher opens, and the Settings window when it opens). A shortcut changed by hand needs a relaunch.
+<details>
+<summary>settings.json, for editing by hand</summary>
+
+Settings are one plain file, `~/Library/Application Support/Apogee/settings.json`. It is re-read each time the launcher opens. A shortcut changed by hand needs a relaunch.
 
 ```json
 { "homeCurrency": "USD", "homeTimeZone": "America/New_York", "cityAliases": { "work": "Asia/Singapore" },
@@ -124,46 +244,58 @@ It is all one plain file, `~/Library/Application Support/Apogee/settings.json`, 
   "micCameraIndicators": true, "downloadRates": true, "notesFolder": "" }
 ```
 
-Feature names for `disabledFeatures`: `apps`, `snippets`, `quicklinks`, `notes`, `audio`, `system`, `systemPanes`, `math`, `units`, `dates`, `currency`, `time`, `web`.
+Names for `disabledFeatures`: `apps`, `claude`, `snippets`, `quicklinks`, `notes`, `audio`, `system`, `systemPanes`, `math`, `units`, `dates`, `currency`, `time`, `web`.
 
-## The notch
-
-- **Claude spark:** when a Claude Code session needs you or has just finished, the notch grows a wing with a clay spark (`#E8896A`) on the left, so hardware is a dot and Claude is a spark. See Claude Code sessions above.
-- **Closed:** a black pill matching the physical notch. While the microphone or camera is in use it widens slightly (a 22 pt wing each side, since pixels behind the physical cutout don't exist) and shows tiny glowing dots in the right wing, where macOS puts its own indicator: amber for the mic, mint for the camera. The menu bar icon mirrors them.
-- **Glance (hover):** one header line (who is using the mic or camera, otherwise the date; battery on the right) and one row of CPU, memory and network. While live, a faint wash of the signal color fades down from the top. It springs open and closed.
-- The signal colors are the design's: amber `#F2B24A` for the mic, mint `#5FE0B5` for the camera (`SensorPalette` in `SensorMonitor.swift`).
-- Mic attribution uses Core Audio process objects (macOS 14.2+). Helper processes are mapped to their parent app, and Siri's always-on listening is ignored. The camera shows "Camera in use" without an app name: macOS has no public API for that, and the app doesn't guess.
-- The sensor glow is event-driven through Core Audio and CoreMediaIO property listeners, with no polling. System readouts are sampled only while the glance or the launcher is on screen, and every timer is off otherwise.
+</details>
 
 ## Privacy and security
 
-No private APIs, no global keystroke monitoring (the hotkey uses Carbon, which needs no Accessibility permission), no accounts, analytics or telemetry. The only network request is the daily exchange-rate download over HTTPS, which you can switch off in Settings. Downloaded rates are sanity-checked: non-positive values are dropped, and a rate that jumped more than 50% overnight keeps the saved value.
+Apogee has no accounts, no analytics and no telemetry. The only network request is the daily exchange-rate download over HTTPS, and you can switch it off.
 
-- **Clipboard:** read only when you press ↵ on a snippet add. Snippet text is copied marked as concealed, so clipboard managers that honor the convention skip it, and after ⌥↵ pastes it your previous clipboard comes back (unless you copied something else meanwhile).
-- **Claude hooks:** Apogee only reads its own session files. The hook process makes no network requests and runs nothing else. It never sees your code, only the event fields listed above.
-- **Files:** everything is plain files in `~/Library/Application Support/Apogee/`, readable only by you (folder `0700`, files `0600`, re-applied on every launch and write). Keep secrets out of snippets and notes: the files are not encrypted. The notes index holds a copy of your note text, with the same protection (`0600`), and is only ever read by Apogee. In a folder you choose, your own files keep their permissions.
-- **What gets opened:** quicklinks and the web search address open only `http` and `https` addresses, checked again each time you press ↵, so a hand-edited file cannot open local files or launch other apps.
-- **Permissions:** Bluetooth (for `bt`, asked on first use) and Accessibility (only for ⌥↵ paste, asked once; without it the text is just copied). Nothing else: no Screen Recording, Input Monitoring or Full Disk Access.
-- **Process:** hardened runtime with no entitlements, so other processes cannot inject code into it. `ps` and `lsof` run by absolute path. `kill` asks for a second ↵ and only signals the exact process that was listed. Core macOS processes (`launchd`, `WindowServer`, `loginwindow` and similar) are listed but cannot be quit from here.
-- **Signing:** `scripts/make-signing-identity.sh` makes a local certificate whose private key is non-exportable, so nothing else can sign as it. It proves nothing to other people. Sharing the app would need a Developer ID and notarization.
+| Area | What Apogee does |
+|---|---|
+| APIs | Public APIs only. No global keystroke monitoring (the hotkey uses Carbon, which needs no Accessibility permission) |
+| Permissions | Bluetooth (for `bt`, asked on first use) and Accessibility (only for ⌥↵ paste, asked once). Never Screen Recording, Input Monitoring or Full Disk Access |
+| Files | Plain files in `~/Library/Application Support/Apogee/`, readable only by you (folders `0700`, files `0600`, re-applied on every launch and write). They are not encrypted, so keep secrets out of snippets and notes. The notes index holds a copy of your note text under the same protection |
+| Clipboard | Read only when you press ↵ on a snippet add. Snippet text is copied marked as concealed, so clipboard managers that honor the convention skip it. After ⌥↵ pastes, your previous clipboard comes back (unless you copied something else meanwhile) |
+| What gets opened | Quicklinks and web search open only `http` and `https`, checked again each time you press ↵, so a hand-edited file cannot open local files or launch apps |
+| Claude hooks | The hook makes no network requests and runs nothing else. It sees only the event fields listed above, never your code |
+| Process | Hardened runtime with no entitlements. `ps` and `lsof` run by absolute path. `kill` needs a second ↵ and signals only the exact process listed |
+| Signing | `scripts/make-signing-identity.sh` makes a local certificate with a non-exportable private key, so nothing else can sign as it. It proves nothing to other people. Sharing the app would need a Developer ID and notarization |
 
-## Layout
+## Development
+
+```sh
+scripts/run.sh                # debug build into build/Apogee.app, then relaunch
+scripts/bundle.sh             # release build into build/Apogee.app
+scripts/install.sh            # release build installed to ~/Applications and launched
+scripts/test.sh               # unit tests (Swift Testing, works with Command Line Tools only)
+scripts/make-icon.swift       # redraws Resources/AppIcon.icns
+scripts/make-signing-identity.sh   # once: the local signing certificate
+```
+
+`run.sh` and `bundle.sh` sign with that certificate when it exists (it lives in its own keychain, `notch-signing.keychain-db`, with an empty password, and your login keychain is not touched) and fall back to an ad-hoc signature otherwise. Pass `--settings` to the app to open the Settings window on launch.
+
+Plain `swift test` fails on Command Line Tools because Testing.framework is not on the default paths, which is why `scripts/test.sh` exists.
 
 | Path | Role |
 |---|---|
-| `Sources/ApogeeCore/` | UI-free library: search providers (apps, math, currency, time, snippets, notes, commands, web), `SearchViewModel`, settings. Unit tested |
-| `Sources/Apogee/Settings/` | `SettingsModel` (saves and publishes every change), the Settings window, hotkey choices |
-| `Sources/Apogee/Launcher/` | `LauncherPanel`, `LauncherView`, `LauncherController` (keys, screen choice, dismissal), the welcome card, theme |
-| `Sources/Apogee/Commands/` | Adapters from the pure command providers to `AudioController`, `SystemMonitor` and the process readers |
-| `Sources/Apogee/Services/` | `Services`, the shared monitors and stores |
-| `Sources/Apogee/Audio/` | `AudioController`: devices, volume, headphones, battery |
-| `Sources/Apogee/System/` | Readers (CPU, memory, network, battery, processes, ports), `SystemMonitor`, `SensorMonitor` |
-| `NotchGeometry`, `NotchPanel`, `NotchController`, `NotchView`, `NotchShape` | The ambient notch: geometry, non-activating panel, hover logic, SwiftUI |
-| `Sources/ApogeeCore/Claude/` | Session model and state machine, the session file store, the settings.json hook installer, the session rows. The hook process (`ClaudeHookRunner`) and the folder watcher (`ClaudeMonitor`) live in `Sources/Apogee/System/` |
-| `HotKey.swift`, `Paster.swift`, `MenuBarIcon.swift` | Carbon hotkey, snippet paste, menu bar icon |
+| `Sources/ApogeeCore/` | UI-free library: every search provider, `SearchViewModel`, settings, the Claude session model and hook installer. This is where the tests are |
+| `Sources/Apogee/Launcher/` | The panel, its view, key handling, the welcome card and theme |
+| `Sources/Apogee/Settings/` | `SettingsModel` and the Settings window |
+| `Sources/Apogee/System/` | Readers (CPU, memory, network, battery, processes, ports), `SystemMonitor`, `SensorMonitor`, `ClaudeMonitor` and `ClaudeHookRunner` |
+| `Sources/Apogee/Commands/`, `Audio/`, `Services/` | Adapters from the pure command providers, `AudioController`, and the shared monitors and stores |
+| `Sources/Apogee/Notch*.swift` | The notch: geometry, non-activating panel, hover logic, SwiftUI |
+| `Tests/ApogeeCoreTests/` | Unit tests for the library |
 
-The geometry and "fixed canvas, animated shape" ideas come from [supreme-notch](https://github.com/max-hunts/supreme-notch) (MIT). The System readouts were inspired by [Stats](https://github.com/exelban/stats) (MIT).
+Providers are pure functions from a query to rows. The app wraps each in a gate tied to its Settings switch and runs them in this order: settings command, Claude sessions, pinned notes, snippets, quicklinks, audio, system, math, units, dates, currency, time, apps, System Settings panes, notes, web.
 
-## Next
+### Credits
 
-Nothing queued. Ideas: a recorder for a custom shortcut, a quicklink for files and folders, snippet folders, a way to reorder results.
+The geometry and "fixed canvas, animated shape" ideas come from [supreme-notch](https://github.com/max-hunts/supreme-notch) (MIT). The system readouts were inspired by [Stats](https://github.com/exelban/stats) (MIT). The look follows a Claude Design export.
+
+### Ideas
+
+A recorder for a custom shortcut, the Allow and Deny card for Claude permission prompts, a quicklink for files and folders, snippet folders, a way to reorder results.
+
+Apogee was called Notch until Dec 21, 2026. Its data folder is moved over on first launch.
