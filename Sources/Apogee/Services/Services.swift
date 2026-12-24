@@ -18,6 +18,7 @@ final class Services {
         defaultFolder: Services.supportFolder.appendingPathComponent("Notes", isDirectory: true),
         folder: Services.notesFolder(from: settings.current),
         databaseURL: Services.supportFolder.appendingPathComponent("notes-index.sqlite"))
+    let notePins = NotePins(fileURL: Services.supportFolder.appendingPathComponent("pinned-notes.json"))
     lazy var prefs = SettingsModel(store: settings)
     let links = SnippetStore(fileURL: Services.supportFolder.appendingPathComponent("links.json"), starter: LinksProvider.starter)
     let rateStore = RateStore(fileURL: Services.supportFolder.appendingPathComponent("rates.json"))

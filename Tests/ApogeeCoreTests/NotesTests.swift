@@ -141,8 +141,8 @@ private final class Vault: @unchecked Sendable {
         var url: URL? { lock.withLock { opened } }
     }
 
-    private func provider(_ v: Vault, _ box: Box = Box()) -> NotesProvider {
-        NotesProvider(library: v.library, copy: { box.copy($0) }, paste: { box.copy("pasted:" + $0) }, open: { box.open($0) })
+    private func provider(_ v: Vault, _ box: Box = Box(), pins: NotePins = NotePins(fileURL: nil)) -> NotesProvider {
+        NotesProvider(library: v.library, pins: pins, copy: { box.copy($0) }, paste: { box.copy("pasted:" + $0) }, open: { box.open($0) })
     }
 
     @Test func typingWordsShowsMatchingNotes() async {
@@ -197,5 +197,74 @@ private final class Vault: @unchecked Sendable {
         v.library.sync()
         #expect(provider(v).results(for: "nothing here").isEmpty)    // "nothing" is not the trigger "n"
         #expect(provider(v).results(for: "notes").isEmpty)           // left to the Notes app
+    }
+}
+
+@Suite struct PinnedNotesTests {
+    private func setup() -> (Vault, NotePins, NotesProvider) {
+        let v = Vault()
+        v.write("rent.md", "Rent details\nlandlord account number", age: 300)
+        v.write("wifi.md", "Home wifi\npassword on the fridge", age: 200)
+        v.write("lab.md", "Lab results", age: 100)
+        v.library.sync()
+        let pins = NotePins(fileURL: nil)
+        return (v, pins, NotesProvider(library: v.library, pins: pins, copy: { _ in }, paste: { _ in }, open: { _ in }))
+    }
+
+    @Test func emptyStateShowsPinnedNotesOnly() {
+        let (v, pins, notes) = setup()
+        let pinned = PinnedNotesProvider(notes)
+        #expect(pinned.results(for: "").isEmpty)                           // nothing pinned, nothing shown
+        pins.pin(v.library.folder.path + "/wifi.md")
+        pins.pin(v.library.folder.path + "/rent.md")
+        let rows = pinned.results(for: "")
+        #expect(rows.map(\.title) == ["Home wifi", "Rent details"])         // in the order pinned
+        #expect(rows.allSatisfy { $0.section == "Pinned notes" })
+        #expect(pinned.results(for: "wif").isEmpty)                        // quiet once you type
+        #expect(pinned.results(for: "  ").count == 2)
+    }
+
+    @Test func limitsAndSkipsNotesThatAreGone() throws {
+        let (v, pins, notes) = setup()
+        v.write("extra.md", "Extra note")
+        v.library.sync()
+        for name in ["rent", "wifi", "lab", "extra"] { pins.pin(v.library.folder.path + "/\(name).md") }
+        #expect(PinnedNotesProvider(notes).results(for: "").count == 3)
+        pins.pin("/nowhere/deleted.md")
+        try FileManager.default.removeItem(atPath: v.library.folder.path + "/rent.md")
+        v.library.sync()
+        #expect(!PinnedNotesProvider(notes, limit: 10).results(for: "").contains { $0.title == "Rent details" })
+    }
+
+    @Test func nPinPinsAndUnpins() async {
+        let (v, pins, notes) = setup()
+        let rows = notes.results(for: "n pin wifi")
+        #expect(rows.count == 1 && rows[0].subtitle == "↵ to pin")
+        await rows[0].primary.run()
+        #expect(pins.isPinned(v.library.folder.path + "/wifi.md"))
+        let again = notes.results(for: "n pin wifi")
+        #expect(again[0].subtitle == "Pinned. ↵ to unpin")
+        await again[0].primary.run()
+        #expect(pins.paths.isEmpty)
+        #expect(notes.results(for: "n pin").count == 3)                    // no words: the recent notes
+        #expect(notes.results(for: "n pin zzzz")[0].title == "No note matches “zzzz”")
+    }
+
+    @Test func commandAndPinMarkOnRows() async {
+        let (v, pins, notes) = setup()
+        pins.pin(v.library.folder.path + "/wifi.md")
+        #expect(notes.results(for: "wifi")[0].icon == .symbol("pin.fill"))
+        #expect(notes.results(for: "rent")[0].icon == .symbol("note.text"))
+        let save = notes.results(for: "n buy stamps")[0]
+        await save.secondary?.run()                                        // ⌘↵: save and pin
+        #expect(pins.paths.count == 2)
+        #expect(v.library.search("stamps").count == 1)
+    }
+
+    @Test func pinsSurviveARestart() {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("pins-\(UUID().uuidString).json")
+        defer { try? FileManager.default.removeItem(at: url) }
+        NotePins(fileURL: url).pin("/a.md")
+        #expect(NotePins(fileURL: url).paths == ["/a.md"])
     }
 }

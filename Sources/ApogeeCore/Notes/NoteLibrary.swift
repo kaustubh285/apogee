@@ -182,6 +182,13 @@ public final class NoteLibrary: @unchecked Sendable {
         hits("SELECT path, title, '', mtime FROM docs ORDER BY mtime DESC LIMIT ?", [.int(Int64(limit))])
     }
 
+    /// The indexed notes at these paths, in the order given. Paths that are gone from the index are left out.
+    public func hits(forPaths paths: [String]) -> [Hit] {
+        paths.compactMap { path in
+            hits("SELECT path, title, '', mtime FROM docs WHERE path = ?", [.text(path)]).first
+        }
+    }
+
     static func words(in text: String) -> [String] {
         text.lowercased().split(whereSeparator: { !$0.isLetter && !$0.isNumber }).map(String.init).prefix(8).map { $0 }
     }

@@ -65,9 +65,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let panes = SystemPanesProvider(open: { url in NSWorkspace.shared.open(url) })
         let library = services.notes
         let notesProvider = NotesProvider(
-            library: library, copy: copy,
+            library: library, pins: services.notePins, copy: copy,
             paste: { [weak self] text in Paster.paste(text, into: self?.launcher?.previousApp) },
             open: { url in NSWorkspace.shared.open(url) })
+        DispatchQueue.global(qos: .utility).async { library.sync() }   // so pinned notes are ready on the first open
         let linkStore = services.links
         let links = LinksProvider(
             links: { linkStore.all },
@@ -93,7 +94,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         let settingsCommand = SettingsCommandProvider(open: { [weak self] in self?.settingsWindow?.show() })
         let launcher = LauncherController(
-            providers: [settingsCommand, gate(.snippets, snippets), gate(.quicklinks, links), gate(.audio, audioCommands),
+            providers: [settingsCommand, gate(.notes, PinnedNotesProvider(notesProvider)), gate(.snippets, snippets), gate(.quicklinks, links), gate(.audio, audioCommands),
                         gate(.system, systemCommands), gate(.math, math), gate(.units, units), gate(.dates, dates),
                         gate(.currency, currency), gate(.time, time), gate(.apps, apps), gate(.systemPanes, panes), gate(.notes, notesProvider), gate(.web, web)],
             sensors: services.sensorMonitor, monitor: services.systemMonitor, prefs: prefs)
