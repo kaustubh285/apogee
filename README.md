@@ -112,7 +112,7 @@ Apogee can show your Claude Code sessions, so you know which one needs you witho
 - Install adds the six hooks to `~/.claude/settings.json` and keeps everything else. The first time, your original is copied to `settings.json.apogee-backup`. Remove hooks takes out only Apogee's entries. A file that is not valid JSON is never touched.
 - Moving the app changes the hook path. Settings then shows "Reinstall hooks".
 - Switch the source off in Settings and the hook stops writing entirely.
-- Not built yet: an Allow and Deny card for answering permission prompts from the notch. It needs a blocking permission hook.
+- By design, Apogee only shows sessions. It never answers a permission prompt for you.
 
 </details>
 
@@ -322,6 +322,6 @@ The geometry and "fixed canvas, animated shape" ideas come from [supreme-notch](
 
 ### Ideas
 
-A recorder for a custom shortcut, the Allow and Deny card for Claude permission prompts, a quicklink for files and folders, snippet folders, a way to reorder results.
+A recorder for a custom shortcut, a quicklink for files and folders, snippet folders, a way to reorder results.
 
 Apogee was called Notch until Dec 21, 2026. Its data folder is moved over on first launch.
