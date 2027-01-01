@@ -15,7 +15,7 @@
 
 ---
 
-Apogee is one text field that opens apps, does math, converts units, currency and time zones, finds your notes, runs system commands, and keeps an eye on your Claude Code sessions. The notch at the top of the screen stays on as a quiet status strip: a dot when the mic or camera is live, a spark when Claude needs you.
+Apogee is one text field that opens apps, does math, converts units, currency and time zones, finds your notes, runs system commands, keeps an eye on your Claude Code sessions, and can turn Caps Lock into a Hyper key. The notch at the top of the screen stays on as a quiet status strip: a dot when the mic or camera is live, a spark when Claude needs you.
 
 It is a personal tool, built to replace Spotlight and Raycast for one person, so it leaves out window management and clipboard history on purpose.
 
@@ -54,9 +54,9 @@ Type any of these into the launcher.
 |---|---|
 | `saf` or `vsc` | Safari, or Visual Studio Code. Matches prefixes, word starts and subsequences, ranked by how often you launch them |
 | `12*(3+4)`, `20% of 150`, `sqrt(144)` | The answer, as a card. ↵ copies it |
-| `5 km in miles`, `72 f to c`, `1 gib to mb` | Unit conversion |
+| `5 km in miles`, `72 f to c`, `1500 ms to s` | Unit conversion, including time from nanoseconds to weeks |
 | `dec 25`, `in 3 weeks`, `2 months ago` | How far away a date is, or the date an offset lands on |
-| `100 usd to gbp`, `$20 to eur` | Currency, with the rate and its date. Works offline |
+| `100 usd to gbp`, `$20 to eur` | Currency, with the rate and its date. Works offline. Between GBP, INR, CAD and USD the rate is live (minutes old) |
 | `time tokyo`, `time sf` | Local time there, and the gap from your home city |
 | `vol 40`, `mute`, `out airpods`, `bt` | Volume slider, outputs and inputs, headphones with battery |
 | `sys`, `ports`, `kill chrome` | CPU, memory and network, listening ports, and a careful process quitter |
@@ -65,7 +65,7 @@ Type any of these into the launcher.
 | `snip add kdw https://your-link` | A text snippet you can paste anywhere |
 | `link add docs developer.apple.com` | A quicklink. `yt lofi beats` searches YouTube |
 | `claude` | Your Claude Code sessions |
-| `prefs` | Opens Settings |
+| `prefs` | Opens Settings. Caps Lock as a Hyper key is in there too |
 
 Anything that matches nothing falls back to a web search.
 
@@ -333,10 +333,10 @@ Plain `swift test` fails on Command Line Tools because Testing.framework is not 
 
 | Path | Role |
 |---|---|
-| `Sources/ApogeeCore/` | UI-free library: every search provider, `SearchViewModel`, settings, the Claude session model and hook installer. This is where the tests are |
+| `Sources/ApogeeCore/` | UI-free library: every search provider, `SearchViewModel`, settings, live and daily currency rates, the Claude session model and hook installer, and the Hyper key logic. This is where the tests are |
 | `Sources/Apogee/Launcher/` | The panel, its view, key handling, the welcome card and theme |
 | `Sources/Apogee/Settings/` | `SettingsModel` and the Settings window |
-| `Sources/Apogee/System/` | Readers (CPU, memory, network, battery, processes, ports), `SystemMonitor`, `SensorMonitor`, `ClaudeMonitor` and `ClaudeHookRunner` |
+| `Sources/Apogee/System/` | Readers (CPU, memory, network, battery, processes, ports), `SystemMonitor`, `SensorMonitor`, `ClaudeMonitor`, `ClaudeHookRunner` and `HyperKeyController` (the event tap) |
 | `Sources/Apogee/Commands/`, `Audio/`, `Services/` | Adapters from the pure command providers, `AudioController`, and the shared monitors and stores |
 | `Sources/Apogee/Notch*.swift` | The notch: geometry, non-activating panel, hover logic, SwiftUI |
 | `Tests/ApogeeCoreTests/` | Unit tests for the library |
