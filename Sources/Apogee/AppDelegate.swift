@@ -231,7 +231,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         notch?.setGlanceEnabled(value.glanceOnHover)
         services.sensorMonitor.setEnabled(value.micCameraIndicators)
         services.claude.setEnabled(value.isEnabled(.claude))
-        services.hyper.apply(enabled: value.hyperKey, includesShift: value.hyperIncludesShift)
+        services.hyper.apply(enabled: value.hyperKey, includesShift: value.hyperIncludesShift, tapAction: value.hyperTap)
         let notes = services.notes
         let wanted = Services.notesFolder(from: value)
         if notes.folder.standardizedFileURL != (wanted ?? notes.folder).standardizedFileURL || (wanted == nil && !notes.isUsingDefaultFolder) {

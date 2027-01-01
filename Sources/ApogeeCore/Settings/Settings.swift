@@ -81,6 +81,8 @@ public struct Settings: Codable, Equatable, Sendable {
     public var hyperKey = false
     /// Hyper includes Shift. Off: the three-modifier "Super" (⌘⌃⌥).
     public var hyperIncludesShift = true
+    /// A quick tap of the Hyper key on its own.
+    public var hyperTap = HyperTapAction.capsLock
 
     public init() {}
 
@@ -88,7 +90,7 @@ public struct Settings: Codable, Equatable, Sendable {
 
     private enum CodingKeys: String, CodingKey {
         case homeCurrency, homeTimeZone, cityAliases, webSearchURL, rememberQuerySeconds
-        case disabledFeatures, hotkey, showFieldStats, showFooterStats, showNotch, glanceOnHover, micCameraIndicators, downloadRates, liveRates, notesFolder, hyperKey, hyperIncludesShift
+        case disabledFeatures, hotkey, showFieldStats, showFooterStats, showNotch, glanceOnHover, micCameraIndicators, downloadRates, liveRates, notesFolder, hyperKey, hyperIncludesShift, hyperTap
     }
 
     public init(from decoder: Decoder) throws {
@@ -112,6 +114,7 @@ public struct Settings: Codable, Equatable, Sendable {
         liveRates = try c.decodeIfPresent(Bool.self, forKey: .liveRates) ?? d.liveRates
         hyperKey = try c.decodeIfPresent(Bool.self, forKey: .hyperKey) ?? d.hyperKey
         hyperIncludesShift = try c.decodeIfPresent(Bool.self, forKey: .hyperIncludesShift) ?? d.hyperIncludesShift
+        hyperTap = (try? c.decodeIfPresent(String.self, forKey: .hyperTap)).flatMap { $0 }.flatMap(HyperTapAction.init(rawValue:)) ?? d.hyperTap
         notesFolder = try c.decodeIfPresent(String.self, forKey: .notesFolder) ?? d.notesFolder
     }
 
@@ -133,6 +136,7 @@ public struct Settings: Codable, Equatable, Sendable {
         try c.encode(liveRates, forKey: .liveRates)
         try c.encode(hyperKey, forKey: .hyperKey)
         try c.encode(hyperIncludesShift, forKey: .hyperIncludesShift)
+        try c.encode(hyperTap.rawValue, forKey: .hyperTap)
         try c.encode(notesFolder, forKey: .notesFolder)
     }
 }

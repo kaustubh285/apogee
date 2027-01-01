@@ -33,6 +33,50 @@ struct HyperKeyTests {
         #expect(m.handle(keyCode: aKey, isDown: true) == .addFlags(all))
     }
 
+    @Test func aQuickTapOnItsOwnIsATap() {
+        var m = HyperKeyMachine()
+        #expect(m.handle(keyCode: 79, isDown: true, time: 10.0) == .swallow)
+        #expect(m.handle(keyCode: 79, isDown: false, time: 10.15) == .tap)
+        #expect(!m.isHeld)
+    }
+
+    @Test func holdingLongerThanTheWindowIsNotATap() {
+        var m = HyperKeyMachine()
+        _ = m.handle(keyCode: 79, isDown: true, time: 10.0)
+        #expect(m.handle(keyCode: 79, isDown: false, time: 10.6) == .swallow)
+    }
+
+    @Test func usingItWithAnotherKeyIsNeverATap() {
+        var m = HyperKeyMachine()
+        _ = m.handle(keyCode: 79, isDown: true, time: 10.0)
+        #expect(m.handle(keyCode: aKey, isDown: true, time: 10.05) == .addFlags(all))
+        #expect(m.handle(keyCode: aKey, isDown: false, time: 10.08) == .addFlags(all))
+        #expect(m.handle(keyCode: 79, isDown: false, time: 10.1) == .swallow)   // quick, but it was used as Hyper
+        // and the next press starts fresh
+        _ = m.handle(keyCode: 79, isDown: true, time: 11.0)
+        #expect(m.handle(keyCode: 79, isDown: false, time: 11.1) == .tap)
+    }
+
+    @Test func autoRepeatDoesNotRestartTheTapClock() {
+        var m = HyperKeyMachine()
+        _ = m.handle(keyCode: 79, isDown: true, time: 10.0)
+        _ = m.handle(keyCode: 79, isDown: true, time: 10.3)   // auto-repeat
+        #expect(m.handle(keyCode: 79, isDown: false, time: 10.45) == .swallow)   // 0.45 s since the first press
+    }
+
+    @Test func aStrayReleaseIsNotATap() {
+        var m = HyperKeyMachine()
+        #expect(m.handle(keyCode: 79, isDown: false, time: 5) == .swallow)
+    }
+
+    @Test func tapActionsHaveTitlesAndRoundTrip() throws {
+        #expect(HyperTapAction.allCases.map(\.title) == ["Toggle Caps Lock", "Escape", "Nothing"])
+        #expect(Settings().hyperTap == .capsLock)
+        var s = Settings(); s.hyperTap = .escape
+        #expect(try JSONDecoder().decode(Settings.self, from: JSONEncoder().encode(s)).hyperTap == .escape)
+        #expect(try JSONDecoder().decode(Settings.self, from: Data(#"{"hyperTap":"banana"}"#.utf8)).hyperTap == .capsLock)
+    }
+
     @Test func autoRepeatKeepsItHeldAndHidden() {
         var m = HyperKeyMachine()
         for _ in 0..<5 { #expect(m.handle(keyCode: 79, isDown: true) == .swallow) }

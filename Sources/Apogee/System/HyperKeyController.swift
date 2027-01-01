@@ -1,12 +1,18 @@
 import AppKit
 import ApogeeCore
 import ApplicationServices
+import IOKit
+import IOKit.hid
 
 /// State shared with the event tap's callback. The tap runs on the main run loop, so it is only touched there.
 private final class TapContext: @unchecked Sendable {
     var machine: HyperKeyMachine
     var tap: CFMachPort?
-    init(includesShift: Bool) { machine = HyperKeyMachine(includesShift: includesShift) }
+    var tapAction: HyperTapAction
+    init(includesShift: Bool, tapAction: HyperTapAction) {
+        machine = HyperKeyMachine(includesShift: includesShift)
+        self.tapAction = tapAction
+    }
 }
 
 /// Runs for every key event while the Hyper key is on, so it does as little as possible: it reads the key code,
@@ -22,15 +28,42 @@ private func hyperTapCallback(proxy: CGEventTapProxy, type: CGEventType, event: 
         return Unmanaged.passUnretained(event)
     case .keyDown, .keyUp:
         let code = event.getIntegerValueField(.keyboardEventKeycode)
-        switch context.machine.handle(keyCode: code, isDown: type == .keyDown) {
+        let seconds = Double(event.timestamp) / 1_000_000_000   // nanoseconds
+        switch context.machine.handle(keyCode: code, isDown: type == .keyDown, time: seconds) {
         case .pass: return Unmanaged.passUnretained(event)
         case .swallow: return nil
+        case .tap:
+            performTap(context.tapAction)
+            return nil
         case .addFlags(let flags):
             event.flags = CGEventFlags(rawValue: event.flags.rawValue | flags)
             return Unmanaged.passUnretained(event)
         }
     default:
         return Unmanaged.passUnretained(event)
+    }
+}
+
+/// A quick tap of the Hyper key on its own. Toggling Caps Lock sets the keyboard's lock state through IOKit
+/// (a public API, no permission), since the key itself was remapped away.
+private func performTap(_ action: HyperTapAction) {
+    switch action {
+    case .nothing:
+        return
+    case .escape:
+        for down in [true, false] {
+            CGEvent(keyboardEventSource: nil, virtualKey: 53, keyDown: down)?.post(tap: .cgSessionEventTap)
+        }
+    case .capsLock:
+        let service = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("IOHIDSystem"))
+        guard service != 0 else { return }
+        defer { IOObjectRelease(service) }
+        var connect: io_connect_t = 0
+        guard IOServiceOpen(service, mach_task_self_, UInt32(kIOHIDParamConnectType), &connect) == KERN_SUCCESS else { return }
+        defer { IOServiceClose(connect) }
+        var on = false
+        IOHIDGetModifierLockState(connect, Int32(kIOHIDCapsLockState), &on)
+        IOHIDSetModifierLockState(connect, Int32(kIOHIDCapsLockState), !on)
     }
 }
 
@@ -52,11 +85,14 @@ final class HyperKeyController: ObservableObject {
     private var reconciled = false
     private var wantsEnabled = false
     private var includesShift = true
+    private var tapAction = HyperTapAction.capsLock
 
     /// Puts the settings into effect. Cheap, called on every settings change.
-    func apply(enabled: Bool, includesShift: Bool) {
+    func apply(enabled: Bool, includesShift: Bool, tapAction: HyperTapAction) {
         self.includesShift = includesShift
+        self.tapAction = tapAction
         context?.machine.includesShift = includesShift
+        context?.tapAction = tapAction
         wantsEnabled = enabled
         if !enabled {
             if !reconciled { reconciled = true; if Self.currentMappings().contains(where: HIDRemap.isHyper) { Self.setMappings(HIDRemap.removingHyper(from: Self.currentMappings())) } }
@@ -88,7 +124,7 @@ final class HyperKeyController: ObservableObject {
 
     private func install() {
         guard AXIsProcessTrusted() else { waitForPermission(); return }
-        let context = TapContext(includesShift: includesShift)
+        let context = TapContext(includesShift: includesShift, tapAction: tapAction)
         let mask = (1 << CGEventType.keyDown.rawValue) | (1 << CGEventType.keyUp.rawValue)
         guard let tap = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .headInsertEventTap, options: .defaultTap,
                                           eventsOfInterest: CGEventMask(mask), callback: hyperTapCallback,

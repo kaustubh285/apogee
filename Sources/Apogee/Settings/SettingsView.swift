@@ -234,12 +234,16 @@ struct SettingsView: View {
             Toggle(isOn: model.binding(\.hyperKey)) {
                 VStack(alignment: .leading, spacing: 1) {
                     Text("Caps Lock is the Hyper key")
-                    Text("Hold it with another key to press ⌘⌃⌥⇧ and that key together. Use it for shortcuts in any app.")
+                    Text("Hold it with another key to press ⌘⌃⌥⇧ and that key together. A quick tap on its own still does its normal job.")
                         .font(.caption).foregroundStyle(.secondary)
                 }
             }
             Toggle("Include Shift (off: Super, ⌘⌃⌥)", isOn: model.binding(\.hyperIncludesShift))
                 .disabled(!model.value.hyperKey)
+            Picker("Tap it on its own", selection: model.binding(\.hyperTap)) {
+                ForEach(HyperTapAction.allCases, id: \.self) { Text($0.title).tag($0) }
+            }
+            .disabled(!model.value.hyperKey)
             if model.value.hyperKey {
                 LabeledContent("Status") {
                     switch hyper.status {
@@ -255,7 +259,7 @@ struct SettingsView: View {
         } header: {
             Text("Hyper key")
         } footer: {
-            Text("While this is on, Apogee reads the key code of each key you press, only to add the modifiers when Caps Lock is held. Nothing is recorded, stored or sent. Caps Lock stops toggling capitals, and goes back to normal when you turn this off or quit Apogee.")
+            Text("While this is on, Apogee reads the key code of each key you press, only to add the modifiers when Caps Lock is held. Nothing is recorded, stored or sent. Caps Lock goes back to normal when you turn this off or quit Apogee.")
         }
         .onAppear { hyper.recheck() }
     }

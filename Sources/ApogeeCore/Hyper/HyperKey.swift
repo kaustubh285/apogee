@@ -2,11 +2,25 @@ import Foundation
 
 /// The Hyper key's logic, kept free of any event plumbing so it can be tested. Caps Lock is remapped to F18 by
 /// the system (see `HIDRemap`); this decides what to do with each key event while F18 is held.
+/// What tapping the Hyper key on its own does (holding it with another key is always Hyper).
+public enum HyperTapAction: String, CaseIterable, Codable, Sendable {
+    case capsLock, escape, nothing
+
+    public var title: String {
+        switch self {
+        case .capsLock: "Toggle Caps Lock"
+        case .escape: "Escape"
+        case .nothing: "Nothing"
+        }
+    }
+}
+
 public struct HyperKeyMachine: Equatable, Sendable {
     /// What an event tap should do with the event it was just given.
     public enum Action: Equatable, Sendable {
         case pass                  // leave it alone
         case swallow               // the Hyper key itself: nothing else should see it
+        case tap                   // the Hyper key was tapped on its own: swallow it and do the tap action
         case addFlags(UInt64)      // a key pressed while Hyper is held: add the modifiers to it
     }
 
@@ -22,6 +36,11 @@ public struct HyperKeyMachine: Equatable, Sendable {
     /// Hyper is all four modifiers; without Shift it is the three-modifier "Super" (some call it Meh).
     public var includesShift: Bool
     public private(set) var isHeld = false
+    private var pressedAt: TimeInterval = 0
+    private var usedAsModifier = false
+
+    /// Released within this long, with no other key pressed, counts as a tap. Held longer is just holding.
+    public static let tapWindow: TimeInterval = 0.4
 
     public init(includesShift: Bool = true) { self.includesShift = includesShift }
 
@@ -29,12 +48,20 @@ public struct HyperKeyMachine: Equatable, Sendable {
         Self.commandFlag | Self.controlFlag | Self.optionFlag | (includesShift ? Self.shiftFlag : 0)
     }
 
-    public mutating func handle(keyCode: Int64, isDown: Bool) -> Action {
+    /// `time` is the event's time in seconds (any clock, as long as it is the same one each call).
+    public mutating func handle(keyCode: Int64, isDown: Bool, time: TimeInterval = 0) -> Action {
         if keyCode == Self.hyperKeyCode {
-            isHeld = isDown          // auto-repeat sends more downs: still held
-            return .swallow
+            if isDown {
+                if !isHeld { isHeld = true; pressedAt = time; usedAsModifier = false }   // auto-repeat sends more downs: still held
+                return .swallow
+            }
+            let wasHeld = isHeld
+            isHeld = false
+            return wasHeld && !usedAsModifier && time - pressedAt < Self.tapWindow ? .tap : .swallow
         }
-        return isHeld ? .addFlags(flags) : .pass
+        guard isHeld else { return .pass }
+        usedAsModifier = true
+        return .addFlags(flags)
     }
 
     /// Called when the system turned the tap off: an up event may have been missed, so never stay stuck on.

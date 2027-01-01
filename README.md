@@ -118,12 +118,13 @@ Apogee can show your Claude Code sessions, so you know which one needs you witho
 
 ## Hyper key
 
-Turn Caps Lock into a Hyper key: hold it and press any key, and the app sees ⌘⌃⌥⇧ plus that key. That gives you a set of shortcuts no app already uses, to assign in any app that lets you record a shortcut. Switch it on in Settings (Hyper key). It is off by default.
+Turn Caps Lock into a Hyper key: hold it and press any key, and the app sees ⌘⌃⌥⇧ plus that key. That gives you a set of shortcuts no app already uses, to assign in any app that lets you record a shortcut. A quick tap on its own still works as Caps Lock. Switch it on in Settings (Hyper key). It is off by default.
 
 | Setting | What it does |
 |---|---|
 | Caps Lock is the Hyper key | Turns the feature on. The first time, macOS asks for Accessibility permission, and Apogee carries on by itself once you allow it |
 | Include Shift | On: Hyper is ⌘⌃⌥⇧. Off: the three-modifier "Super", ⌘⌃⌥ |
+| Tap it on its own | Toggle Caps Lock (the default), send Escape, or do nothing. A tap is a release within 0.4 seconds with no other key pressed. Holding it longer on its own does nothing |
 
 <details>
 <summary>How it works, and what it touches</summary>
@@ -133,7 +134,8 @@ Turn Caps Lock into a Hyper key: hold it and press any key, and the app sees ⌘
 - **What it sees:** the key code of every key you press, only to decide whether Hyper is held. Nothing is logged, stored or sent. This is the one place Apogee looks at keystrokes, and it does so only while the switch is on.
 - **Safety:** the remap is made only after the tap is running, so Caps Lock is never left dead. Quitting Apogee or turning the switch off puts Caps Lock back, and a leftover remap from a crash is cleaned up on the next launch. If macOS switches the tap off (secure input, or a busy moment), Apogee turns it back on and drops any held state, so Hyper cannot get stuck.
 - **If Caps Lock ever stays dead** (Apogee crashed and has not been reopened), run `hidutil property --set '{"UserKeyMapping":[]}'` or restart. The remap does not survive a restart.
-- **Trade-off:** Caps Lock no longer toggles capital letters while this is on. A secure password field sees the F18 key press, which does nothing.
+- **Caps Lock toggle:** because the key is remapped, a tap sets the keyboard's Caps Lock state directly through IOKit (a public API, no extra permission), so the light and capitals work as usual.
+- **Limits:** clicking the mouse while holding Hyper is not treated as using it, so a very quick Hyper+click can count as a tap. A secure password field sees the F18 key press, which does nothing.
 
 </details>
 
@@ -277,7 +279,7 @@ Open them from the menu bar icon (⌘,) or type `prefs` in the launcher. Every c
 | In the launcher | The date and battery in the field, CPU and memory in the footer |
 | Notes | The folder, and how many notes are indexed |
 | Claude Code | Install or remove the hooks |
-| Hyper key | Caps Lock as Hyper, and whether it includes Shift |
+| Hyper key | Caps Lock as Hyper, whether it includes Shift, and what a tap on its own does |
 | Notch | Show it at all, glance on hover (off: no mouse tracking, only a click is noticed), and mic and camera watching (off: Apogee stops checking) |
 | Your data | Open the data folder, edit snippets and quicklinks, and Restore default settings (asks first, and keeps your snippets, quicklinks and launch counts) |
 
@@ -292,7 +294,7 @@ Settings are one plain file, `~/Library/Application Support/Apogee/settings.json
   "disabledFeatures": ["currency", "web"], "hotkey": "option-space",
   "showFieldStats": true, "showFooterStats": true, "showNotch": true, "glanceOnHover": true,
   "micCameraIndicators": true, "downloadRates": true, "liveRates": true, "notesFolder": "",
-  "hyperKey": false, "hyperIncludesShift": true }
+  "hyperKey": false, "hyperIncludesShift": true, "hyperTap": "capsLock" }
 ```
 
 Names for `disabledFeatures`: `apps`, `claude`, `snippets`, `quicklinks`, `notes`, `audio`, `system`, `systemPanes`, `math`, `units`, `dates`, `currency`, `time`, `web`.
