@@ -62,6 +62,9 @@ enum UnitTable {
         add(&t, ["gib"], "GiB", .data, 1_073_741_824)
         add(&t, ["tib"], "TiB", .data, 1_099_511_627_776)
         // time (s)
+        add(&t, ["ns", "nanosecond", "nanoseconds"], "ns", .time, 1e-9)
+        add(&t, ["us", "µs", "μs", "microsecond", "microseconds"], "µs", .time, 1e-6)
+        add(&t, ["ms", "msec", "msecs", "millisecond", "milliseconds"], "ms", .time, 1e-3)
         add(&t, ["s", "sec", "secs", "second", "seconds"], "s", .time, 1)
         add(&t, ["min", "mins", "minute", "minutes"], "min", .time, 60)
         add(&t, ["h", "hr", "hrs", "hour", "hours"], "h", .time, 3600)
@@ -76,6 +79,8 @@ enum UnitTable {
         "kg": "lb", "g": "oz", "lb": "kg", "oz": "g", "mg": "oz", "st": "kg",
         "l": "gal", "ml": "cup", "gal": "l", "qt": "l", "pt": "ml", "cup": "ml", "tbsp": "ml", "tsp": "ml",
         "mph": "kph", "kph": "mph", "kmh": "mph", "km/h": "mph", "m/s": "mph", "knot": "mph", "knots": "mph",
+        "ns": "ms", "us": "ms", "µs": "ms", "μs": "ms", "ms": "s", "s": "min", "sec": "min", "secs": "min", "second": "min", "seconds": "min",
+        "min": "s", "mins": "s", "h": "min", "hr": "min", "hrs": "min", "d": "h", "day": "h", "days": "h", "wk": "d", "wks": "d", "week": "d", "weeks": "d",
         "c": "f", "celsius": "f", "f": "c", "fahrenheit": "c", "k": "c", "kelvin": "c",
     ]
 

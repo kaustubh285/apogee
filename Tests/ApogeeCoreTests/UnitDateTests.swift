@@ -31,7 +31,29 @@ private func unit(_ q: String) -> SearchResult? { UnitProvider(copy: { _ in }).r
         #expect(unit("1 gb to mb")?.title == "1,000 MB")
         #expect(unit("1 gib to mib")?.title == "1,024 MiB")
         #expect(unit("90 min to h")?.title == "1.5 h")
-        #expect(unit("90 min") == nil)                        // time and data need an explicit target
+        #expect(unit("1 gb") == nil)                          // data still needs an explicit target
+    }
+
+    @Test func secondsAndMilliseconds() {
+        #expect(unit("1500 ms to s")?.title == "1.5 s")
+        #expect(unit("2 s to ms")?.title == "2,000 ms")
+        #expect(unit("90 seconds to min")?.title == "1.5 min")
+        #expect(unit("250 milliseconds to s")?.title == "0.25 s")
+        #expect(unit("3 min to ms")?.title == "180,000 ms")
+        #expect(unit("1 h to s")?.title == "3,600 s")
+        #expect(unit("5000 µs to ms")?.title == "5 ms")
+        #expect(unit("5000 us to ms")?.title == "5 ms")
+        #expect(unit("1 ms to ns")?.title == "1,000,000 ns")
+        #expect(unit("0.5 s to µs")?.title == "500,000 µs")
+    }
+
+    @Test func timeWithoutATargetGoesToTheNextSensibleUnit() {
+        #expect(unit("500 ms")?.title == "0.5 s")
+        #expect(unit("90 s")?.title == "1.5 min")
+        #expect(unit("90 min")?.title == "5,400 s")
+        #expect(unit("2 h")?.title == "120 min")
+        #expect(unit("3 d")?.title == "72 h")
+        #expect(unit("2 wk")?.title == "14 d")
     }
 
     @Test func refusesMismatchesAndCurrencies() {

@@ -75,6 +75,12 @@ public struct Settings: Codable, Equatable, Sendable {
     public var notesFolder = ""
     /// The once-a-day exchange rate download. Off: only cached rates are used.
     public var downloadRates = true
+    /// Near-live quotes for GBP, INR, CAD and USD (from Yahoo Finance), fetched only when you convert between them.
+    public var liveRates = true
+    /// Caps Lock becomes Hyper (⌘⌃⌥⇧ held together). Off by default: it needs Accessibility permission.
+    public var hyperKey = false
+    /// Hyper includes Shift. Off: the three-modifier "Super" (⌘⌃⌥).
+    public var hyperIncludesShift = true
 
     public init() {}
 
@@ -82,7 +88,7 @@ public struct Settings: Codable, Equatable, Sendable {
 
     private enum CodingKeys: String, CodingKey {
         case homeCurrency, homeTimeZone, cityAliases, webSearchURL, rememberQuerySeconds
-        case disabledFeatures, hotkey, showFieldStats, showFooterStats, showNotch, glanceOnHover, micCameraIndicators, downloadRates, notesFolder
+        case disabledFeatures, hotkey, showFieldStats, showFooterStats, showNotch, glanceOnHover, micCameraIndicators, downloadRates, liveRates, notesFolder, hyperKey, hyperIncludesShift
     }
 
     public init(from decoder: Decoder) throws {
@@ -103,6 +109,9 @@ public struct Settings: Codable, Equatable, Sendable {
         glanceOnHover = try c.decodeIfPresent(Bool.self, forKey: .glanceOnHover) ?? d.glanceOnHover
         micCameraIndicators = try c.decodeIfPresent(Bool.self, forKey: .micCameraIndicators) ?? d.micCameraIndicators
         downloadRates = try c.decodeIfPresent(Bool.self, forKey: .downloadRates) ?? d.downloadRates
+        liveRates = try c.decodeIfPresent(Bool.self, forKey: .liveRates) ?? d.liveRates
+        hyperKey = try c.decodeIfPresent(Bool.self, forKey: .hyperKey) ?? d.hyperKey
+        hyperIncludesShift = try c.decodeIfPresent(Bool.self, forKey: .hyperIncludesShift) ?? d.hyperIncludesShift
         notesFolder = try c.decodeIfPresent(String.self, forKey: .notesFolder) ?? d.notesFolder
     }
 
@@ -121,6 +130,9 @@ public struct Settings: Codable, Equatable, Sendable {
         try c.encode(glanceOnHover, forKey: .glanceOnHover)
         try c.encode(micCameraIndicators, forKey: .micCameraIndicators)
         try c.encode(downloadRates, forKey: .downloadRates)
+        try c.encode(liveRates, forKey: .liveRates)
+        try c.encode(hyperKey, forKey: .hyperKey)
+        try c.encode(hyperIncludesShift, forKey: .hyperIncludesShift)
         try c.encode(notesFolder, forKey: .notesFolder)
     }
 }

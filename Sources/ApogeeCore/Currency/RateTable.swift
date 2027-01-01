@@ -10,6 +10,12 @@ public struct RateTable: Codable, Equatable, Sendable {
     public var fetchedAt: Date
     /// When the provider says its next update is due (nil for older caches).
     public var nextUpdate: Date?
+    /// Near-live quotes per 1 USD for `LiveRates.currencies`, when fetched. Kept in memory only, never saved.
+    public var live: [String: Double]?
+    public var liveFetchedAt: Date?
+    public var liveTimes: [String: Date]?
+
+    private enum CodingKeys: String, CodingKey { case base, rates, asOf, fetchedAt, nextUpdate }
 
     public init(base: String, rates: [String: Double], asOf: Date, fetchedAt: Date, nextUpdate: Date? = nil) {
         self.base = base
@@ -91,6 +97,10 @@ public final class RateStore: @unchecked Sendable {
     private var cached: RateTable?
     private var inFlight = false
     private var failed = false
+    private var liveQuotes: LiveQuotes?
+    private var liveFetchedAt: Date?
+    private var liveAttemptedAt: Date?
+    private var liveInFlight = false
     private let fileURL: URL?
     private let maxAge: TimeInterval
 
@@ -109,9 +119,37 @@ public final class RateStore: @unchecked Sendable {
         return failed
     }
 
+    /// The daily rates, with the near-live quotes laid over them when there are any.
     public var table: RateTable? {
         lock.lock(); defer { lock.unlock() }
-        return cached
+        guard var table = cached else { return nil }
+        if let liveQuotes, let liveFetchedAt {
+            table.live = liveQuotes.perUSD
+            table.liveFetchedAt = liveFetchedAt
+            table.liveTimes = liveQuotes.times
+        }
+        return table
+    }
+
+    /// Fetches near-live quotes when the last set is over 5 minutes old (and waits 2 minutes after a failure).
+    /// Called only when you convert between the live currencies. Returns true when new quotes arrived.
+    @discardableResult
+    public func refreshLiveIfNeeded(now: Date = Date(), fetch: LiveFetcher = { try await LiveRates.fetch() }) async -> Bool {
+        let daily: RateTable? = lock.withLock {
+            guard cached != nil, !liveInFlight else { return nil }
+            if let fetched = liveFetchedAt, now.timeIntervalSince(fetched) < LiveRates.refreshInterval { return nil }
+            if let tried = liveAttemptedAt, now.timeIntervalSince(tried) < LiveRates.retryInterval { return nil }
+            liveInFlight = true
+            liveAttemptedAt = now
+            return cached
+        }
+        guard let daily else { return false }
+        let quotes = (try? await fetch()).flatMap { LiveRates.sanitized($0, against: daily) }
+        lock.withLock {
+            liveInFlight = false
+            if let quotes { liveQuotes = quotes; liveFetchedAt = now }
+        }
+        return quotes != nil
     }
 
     /// Fetches only when there is nothing cached or it is stale. A failed

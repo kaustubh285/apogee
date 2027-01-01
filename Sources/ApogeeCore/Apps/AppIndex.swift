@@ -11,6 +11,8 @@ public enum AppScanner {
             URL(fileURLWithPath: "/System/Applications"),
             URL(fileURLWithPath: "/System/Applications/Utilities"),
             URL(fileURLWithPath: "/System/Library/CoreServices/Applications"),
+            // Safari lives here on recent macOS; /Applications/Safari.app is a hidden symlink to it.
+            URL(fileURLWithPath: "/System/Cryptexes/App/System/Applications"),
             home.appendingPathComponent("Applications"),
         ]
     }

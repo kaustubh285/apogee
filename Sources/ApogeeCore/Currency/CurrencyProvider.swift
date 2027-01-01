@@ -6,15 +6,21 @@ public struct CurrencyProvider: SearchProvider {
     private let settings: @Sendable () -> Settings
     private let copy: @MainActor @Sendable (String) -> Void
     private let isOffline: @Sendable () -> Bool
+    private let liveRefresh: @Sendable () -> Void
+    private let now: @Sendable () -> Date
 
     /// `isOffline` is true when the last attempt to refresh the rates failed, so the card can say it is using cached ones.
     public init(rates: @escaping @Sendable () -> RateTable?,
                 settings: @escaping @Sendable () -> Settings,
                 isOffline: @escaping @Sendable () -> Bool = { false },
+                liveRefresh: @escaping @Sendable () -> Void = {},
+                now: @escaping @Sendable () -> Date = { Date() },
                 copy: @escaping @MainActor @Sendable (String) -> Void) {
         self.rates = rates
         self.settings = settings
         self.isOffline = isOffline
+        self.liveRefresh = liveRefresh
+        self.now = now
         self.copy = copy
     }
 
@@ -76,14 +82,20 @@ public struct CurrencyProvider: SearchProvider {
                 label: "CURRENCY"
             )]
         }
-        guard let value = table.convert(parsed.amount, from: parsed.from, to: to),
-              let unit = table.rate(from: parsed.from, to: to) else { return [] }
+        // Between GBP, INR, CAD and USD, ask for fresher quotes (the store decides if they are due) and use them once here.
+        let wantsLive = settings().liveRates && settings().downloadRates && LiveRates.involves(parsed.from, to)
+        if wantsLive { liveRefresh() }
+        let date0 = now()
+        let liveUnit = wantsLive ? table.liveRate(from: parsed.from, to: to, now: date0) : nil
+        guard let unit = liveUnit ?? table.rate(from: parsed.from, to: to) else { return [] }
+        let value = parsed.amount * unit
 
         let copy = copy
         let big = Self.display(value, code: to)
-        let old = Date().timeIntervalSince(table.asOf) > 3 * 86_400
+        let old = date0.timeIntervalSince(table.asOf) > 3 * 86_400
         let date = Self.dateFormatter.string(from: table.asOf)
-        let note = isOffline() ? "Cached rates from \(date) · offline" : (old ? "Old rates from \(date)" : "Rates as of \(date)")
+        var note = isOffline() ? "Cached rates from \(date) · offline" : (old ? "Old rates from \(date)" : "Rates as of \(date)")
+        if liveUnit != nil, let quoteAt = table.liveQuoteTime(from: parsed.from, to: to, now: date0) { note = "Live rate · " + Self.age(of: quoteAt, now: date0) }
         return [SearchResult(
             id: "currency:\(parsed.amount):\(parsed.from):\(to)",
             title: big,
@@ -94,6 +106,14 @@ public struct CurrencyProvider: SearchProvider {
             label: "CURRENCY",
             footnote: note
         )]
+    }
+
+    /// "just now", "4 min ago", "2 hr ago".
+    static func age(of date: Date, now: Date) -> String {
+        let s = max(0, Int(now.timeIntervalSince(date)))
+        if s < 120 { return "just now" }
+        if s < 3600 { return "\(s / 60) min ago" }
+        return "\(s / 3600) hr ago"
     }
 
     private static let currencySymbols = ["USD": "$", "GBP": "£", "EUR": "€", "JPY": "¥", "INR": "₹"]

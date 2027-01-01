@@ -47,7 +47,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let math = MathProvider(copy: copy)
         let units = UnitProvider(copy: copy)
         let dates = DateProvider(copy: copy)
-        let currency = CurrencyProvider(rates: { rateStore.table }, settings: { settings.current }, isOffline: { rateStore.lastRefreshFailed }, copy: copy)
+        let currency = CurrencyProvider(rates: { rateStore.table }, settings: { settings.current }, isOffline: { rateStore.lastRefreshFailed },
+            liveRefresh: { [weak self] in
+                // Due quotes are fetched in the background, then the open answer is refreshed in place.
+                Task.detached {
+                    if await rateStore.refreshLiveIfNeeded() {
+                        DispatchQueue.main.async { MainActor.assumeIsolated { self?.launcher?.refreshResults() } }
+                    }
+                }
+            },
+            copy: copy)
         let time = TimeProvider(settings: { settings.current }, copy: copy)
 
         let snippetStore = services.snippets
@@ -141,7 +150,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         installStatusItem()
         settingsWindow = SettingsController(
-            model: prefs, claude: claudeMonitor, dataFolder: Services.supportFolder, notes: library,
+            model: prefs, claude: claudeMonitor, hyper: services.hyper, dataFolder: Services.supportFolder, notes: library,
             editSnippets: { if let url = snippetStore.fileURL { NSWorkspace.shared.open(url) } },
             editQuicklinks: { if let url = linkStore.fileURL { NSWorkspace.shared.open(url) } })
 
@@ -222,6 +231,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         notch?.setGlanceEnabled(value.glanceOnHover)
         services.sensorMonitor.setEnabled(value.micCameraIndicators)
         services.claude.setEnabled(value.isEnabled(.claude))
+        services.hyper.apply(enabled: value.hyperKey, includesShift: value.hyperIncludesShift)
         let notes = services.notes
         let wanted = Services.notesFolder(from: value)
         if notes.folder.standardizedFileURL != (wanted ?? notes.folder).standardizedFileURL || (wanted == nil && !notes.isUsingDefaultFolder) {
@@ -229,6 +239,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             DispatchQueue.global(qos: .utility).async { notes.sync() }
         }
     }
+
+    /// Gives Caps Lock back: the remap lasts until restart, so it must not outlive the app.
+    func applicationWillTerminate(_ notification: Notification) { services.hyper.teardown() }
 
     @objc private func openLauncher() { launcher?.toggle() }
     @objc private func showWelcome() { launcher?.close(); welcome?.show() }

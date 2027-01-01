@@ -27,7 +27,7 @@ It is a personal tool, built to replace Spotlight and Raycast for one person, so
 
 ## Contents
 
-[Quick start](#quick-start) · [Try these](#try-these) · [Keys](#keys) · [Claude Code](#claude-code-sessions) · [The notch](#the-notch) · [Notes](#notes) · [Settings](#settings) · [Privacy](#privacy-and-security) · [Development](#development)
+[Quick start](#quick-start) · [Try these](#try-these) · [Keys](#keys) · [Claude Code](#claude-code-sessions) · [Hyper key](#hyper-key) · [The notch](#the-notch) · [Notes](#notes) · [Settings](#settings) · [Privacy](#privacy-and-security) · [Development](#development)
 
 ## Quick start
 
@@ -116,6 +116,27 @@ Apogee can show your Claude Code sessions, so you know which one needs you witho
 
 </details>
 
+## Hyper key
+
+Turn Caps Lock into a Hyper key: hold it and press any key, and the app sees ⌘⌃⌥⇧ plus that key. That gives you a set of shortcuts no app already uses, to assign in any app that lets you record a shortcut. Switch it on in Settings (Hyper key). It is off by default.
+
+| Setting | What it does |
+|---|---|
+| Caps Lock is the Hyper key | Turns the feature on. The first time, macOS asks for Accessibility permission, and Apogee carries on by itself once you allow it |
+| Include Shift | On: Hyper is ⌘⌃⌥⇧. Off: the three-modifier "Super", ⌘⌃⌥ |
+
+<details>
+<summary>How it works, and what it touches</summary>
+
+- **The remap:** `hidutil` (a system tool, run by absolute path) remaps Caps Lock to F18. That needs no permission and removes the Caps Lock delay and light. Remaps you already have are kept.
+- **The modifiers:** an event tap watches key events. A key pressed while F18 is held gets ⌘⌃⌥(⇧) added, and F18 itself is swallowed. Everything else passes through untouched. It needs Accessibility, the same permission ⌥↵ paste uses, and not Input Monitoring.
+- **What it sees:** the key code of every key you press, only to decide whether Hyper is held. Nothing is logged, stored or sent. This is the one place Apogee looks at keystrokes, and it does so only while the switch is on.
+- **Safety:** the remap is made only after the tap is running, so Caps Lock is never left dead. Quitting Apogee or turning the switch off puts Caps Lock back, and a leftover remap from a crash is cleaned up on the next launch. If macOS switches the tap off (secure input, or a busy moment), Apogee turns it back on and drops any held state, so Hyper cannot get stuck.
+- **If Caps Lock ever stays dead** (Apogee crashed and has not been reopened), run `hidutil property --set '{"UserKeyMapping":[]}'` or restart. The remap does not survive a restart.
+- **Trade-off:** Caps Lock no longer toggles capital letters while this is on. A secure password field sees the F18 key press, which does nothing.
+
+</details>
+
 ## The notch
 
 The notch is ambient. It never takes input, and clicking it opens the launcher. On a Mac without a notch, or on an external display, it draws a notch-sized pill at the top center.
@@ -155,12 +176,14 @@ Answers show as a large card. ↵ copies the value, the chip flips to "✓ Copie
 | Type | Details |
 |---|---|
 | `12*(3+4)`, `100 + 10%`, `2^10`, `1,000 * 2` | A hand-written parser, no `NSExpression` |
-| `5 km`, `72 f to c`, `90 min to h` | Length, mass, volume, speed, temperature, data and time. With no target, `5 km` goes to the matching US unit (and back). Time and data need a target |
+| `5 km`, `72 f to c`, `1500 ms to s` | Length, mass, volume, speed, temperature, data and time (nanoseconds up to weeks: `ns`, `µs`, `ms`, `s`, `min`, `h`, `d`, `wk`). With no target, `5 km` goes to the matching US unit (and back), and time steps to the next unit: `500 ms` is 0.5 s, `90 s` is 1.5 min, `2 h` is 120 min. Data needs a target |
 | `dec 25`, `jan 1 2026`, `10 days from now` | `dec 25`, `25 dec`, `12/25/2026` (US order) or `2026-12-25`. A bare date shows days until it (or ago); with no year it is the next one. A bare `12/25` stays a calculation |
 | `100 usd to gbp`, `50 eur in inr`, `100 usd` | `100 usd` converts to your home currency |
 | `time tokyo`, `time in new york`, `time tokyo, sf` | Local time, day offset and gap from home |
 
 Rates come from [ExchangeRate-API](https://www.exchangerate-api.com)'s free open endpoint (no key, daily rates, 3 second timeout, fetched only when the panel opens). They refresh when over a day old, are cached in `rates.json`, and show their date. Each download is sanity-checked, so a rate that jumps more than 50% overnight keeps the saved value.
+
+**Live rates for GBP, INR, CAD and USD.** Between those four (any pair, such as `100 usd to inr` or `10 gbp to cad`), the card uses a quote that is only minutes old and says so: "Live rate · 4 min ago". The quotes come from Yahoo Finance's public chart feed, which is unofficial and needs no key. They are fetched only when you convert between these currencies (never when the launcher just opens), at most every 5 minutes, and a failure waits 2 minutes before retrying. A quote that is off from the daily rate by more than 10% is ignored, and any failure quietly falls back to the daily rate. Each conversion shows the older of its two currencies' quotes (INR trades less often than GBP). Live quotes live in memory only. Everything else (EUR, JPY and the rest) uses the daily rates. Turn it off in Settings (Answers) to stay on the daily source.
 
 </details>
 
@@ -250,10 +273,11 @@ Open them from the menu bar icon (⌘,) or type `prefs` in the launcher. Every c
 |---|---|
 | General | Launch at login, the shortcut (⌥Space, ⌃Space, ⌥⌘Space or ⌃⌥Space), and how long the last search is remembered. ⌘Space is Spotlight's, and you are told if another app already owns your pick |
 | What the launcher searches | A switch per source. A switched-off source stays quiet and keeps its data |
-| Answers | Home currency, home time zone, the daily rates download, and the web search engine (Google, DuckDuckGo, Bing, Brave, Kagi, or your own address with `%s`) |
+| Answers | Home currency, home time zone, the daily rates download, live rates for GBP, INR, CAD and USD, and the web search engine (Google, DuckDuckGo, Bing, Brave, Kagi, or your own address with `%s`) |
 | In the launcher | The date and battery in the field, CPU and memory in the footer |
 | Notes | The folder, and how many notes are indexed |
 | Claude Code | Install or remove the hooks |
+| Hyper key | Caps Lock as Hyper, and whether it includes Shift |
 | Notch | Show it at all, glance on hover (off: no mouse tracking, only a click is noticed), and mic and camera watching (off: Apogee stops checking) |
 | Your data | Open the data folder, edit snippets and quicklinks, and Restore default settings (asks first, and keeps your snippets, quicklinks and launch counts) |
 
@@ -267,7 +291,8 @@ Settings are one plain file, `~/Library/Application Support/Apogee/settings.json
   "webSearchURL": "https://duckduckgo.com/?q=%s", "rememberQuerySeconds": 90,
   "disabledFeatures": ["currency", "web"], "hotkey": "option-space",
   "showFieldStats": true, "showFooterStats": true, "showNotch": true, "glanceOnHover": true,
-  "micCameraIndicators": true, "downloadRates": true, "notesFolder": "" }
+  "micCameraIndicators": true, "downloadRates": true, "liveRates": true, "notesFolder": "",
+  "hyperKey": false, "hyperIncludesShift": true }
 ```
 
 Names for `disabledFeatures`: `apps`, `claude`, `snippets`, `quicklinks`, `notes`, `audio`, `system`, `systemPanes`, `math`, `units`, `dates`, `currency`, `time`, `web`.
@@ -276,12 +301,12 @@ Names for `disabledFeatures`: `apps`, `claude`, `snippets`, `quicklinks`, `notes
 
 ## Privacy and security
 
-Apogee has no accounts, no analytics and no telemetry. The only network request is the daily exchange-rate download over HTTPS, and you can switch it off.
+Apogee has no accounts, no analytics and no telemetry. It makes two kinds of network request, both over HTTPS and both switchable: the daily exchange-rate download, and, when you convert between GBP, INR, CAD and USD, three small quote requests to Yahoo Finance (see Live rates above). Neither sends anything about you; like any web request, they reveal your IP address to the server.
 
 | Area | What Apogee does |
 |---|---|
-| APIs | Public APIs only. No global keystroke monitoring (the hotkey uses Carbon, which needs no Accessibility permission) |
-| Permissions | Bluetooth (for `bt`, asked on first use) and Accessibility (only for ⌥↵ paste, asked once). Never Screen Recording, Input Monitoring or Full Disk Access |
+| APIs | Public APIs only. No keystroke monitoring, except the optional Hyper key (off by default), which reads key codes only to add modifiers. The launcher hotkey uses Carbon, which needs no permission |
+| Permissions | Bluetooth (for `bt`, asked on first use) and Accessibility (only for ⌥↵ paste and the optional Hyper key, asked once). Never Screen Recording, Input Monitoring or Full Disk Access |
 | Files | Plain files in `~/Library/Application Support/Apogee/`, readable only by you (folders `0700`, files `0600`, re-applied on every launch and write). They are not encrypted, so keep secrets out of snippets and notes. The notes index holds a copy of your note text under the same protection |
 | Clipboard | Read only when you press ↵ on a snippet add. Snippet text is copied marked as concealed, so clipboard managers that honor the convention skip it. After ⌥↵ pastes, your previous clipboard comes back (unless you copied something else meanwhile) |
 | What gets opened | Quicklinks and web search open only `http` and `https`, checked again each time you press ↵, so a hand-edited file cannot open local files or launch apps |

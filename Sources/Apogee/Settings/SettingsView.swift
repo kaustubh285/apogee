@@ -5,6 +5,7 @@ import SwiftUI
 struct SettingsView: View {
     @ObservedObject var model: SettingsModel
     @ObservedObject var claude: ClaudeMonitor
+    @ObservedObject var hyper: HyperKeyController
     let dataFolder: URL
     let notes: NoteLibrary
     let editSnippets: () -> Void
@@ -31,6 +32,7 @@ struct SettingsView: View {
             display
             notesSection
             claudeSection
+            hyperSection
             notch
             data
         }
@@ -104,6 +106,14 @@ struct SettingsView: View {
                         .font(.caption).foregroundStyle(.secondary)
                 }
             }
+            Toggle(isOn: model.binding(\.liveRates)) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("Live rates for GBP, INR, CAD and USD")
+                    Text("Quotes a few minutes old from Yahoo Finance, fetched only when you convert between them. Off: the daily rates.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            .disabled(!model.value.downloadRates)
             Picker("Web search", selection: Binding(
                 get: { Self.engines.first { $0.url == model.value.webSearchURL }?.url ?? Self.customTag },
                 set: { tag in
@@ -217,6 +227,39 @@ struct SettingsView: View {
         }
     }
 
+    // MARK: Hyper key
+
+    private var hyperSection: some View {
+        Section {
+            Toggle(isOn: model.binding(\.hyperKey)) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("Caps Lock is the Hyper key")
+                    Text("Hold it with another key to press ⌘⌃⌥⇧ and that key together. Use it for shortcuts in any app.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            Toggle("Include Shift (off: Super, ⌘⌃⌥)", isOn: model.binding(\.hyperIncludesShift))
+                .disabled(!model.value.hyperKey)
+            if model.value.hyperKey {
+                LabeledContent("Status") {
+                    switch hyper.status {
+                    case .active: Text("On. Caps Lock is Hyper.").foregroundStyle(.secondary)
+                    case .needsPermission: Text("Needs Accessibility permission").foregroundStyle(.orange)
+                    case .off: Text("Off").foregroundStyle(.secondary)
+                    }
+                }
+                if hyper.status == .needsPermission {
+                    Button("Open Accessibility settings") { HyperKeyController.openAccessibilitySettings() }
+                }
+            }
+        } header: {
+            Text("Hyper key")
+        } footer: {
+            Text("While this is on, Apogee reads the key code of each key you press, only to add the modifiers when Caps Lock is held. Nothing is recorded, stored or sent. Caps Lock stops toggling capitals, and goes back to normal when you turn this off or quit Apogee.")
+        }
+        .onAppear { hyper.recheck() }
+    }
+
     // MARK: Notch
 
     private var notch: some View {
@@ -266,14 +309,16 @@ final class SettingsController {
     private var window: NSWindow?
     private let model: SettingsModel
     private let claude: ClaudeMonitor
+    private let hyper: HyperKeyController
     private let dataFolder: URL
     private let notes: NoteLibrary
     private let editSnippets: () -> Void
     private let editQuicklinks: () -> Void
 
-    init(model: SettingsModel, claude: ClaudeMonitor, dataFolder: URL, notes: NoteLibrary, editSnippets: @escaping () -> Void, editQuicklinks: @escaping () -> Void) {
+    init(model: SettingsModel, claude: ClaudeMonitor, hyper: HyperKeyController, dataFolder: URL, notes: NoteLibrary, editSnippets: @escaping () -> Void, editQuicklinks: @escaping () -> Void) {
         self.model = model
         self.claude = claude
+        self.hyper = hyper
         self.dataFolder = dataFolder
         self.notes = notes
         self.editSnippets = editSnippets
@@ -282,7 +327,7 @@ final class SettingsController {
 
     func show() {
         if window == nil {
-            let host = NSHostingController(rootView: SettingsView(model: model, claude: claude, dataFolder: dataFolder, notes: notes,
+            let host = NSHostingController(rootView: SettingsView(model: model, claude: claude, hyper: hyper, dataFolder: dataFolder, notes: notes,
                                                                   editSnippets: editSnippets, editQuicklinks: editQuicklinks))
             let w = NSWindow(contentViewController: host)
             w.title = "Apogee Settings"

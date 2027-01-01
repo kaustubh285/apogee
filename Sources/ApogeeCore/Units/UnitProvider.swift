@@ -7,7 +7,7 @@ public struct UnitProvider: SearchProvider {
     public init(copy: @escaping @MainActor @Sendable (String) -> Void) { self.copy = copy }
 
     private static let pattern = try! NSRegularExpression(
-        pattern: #"^(-?[\d,]*\.?\d+)\s*([a-z/]+)(?:\s+(?:to|in|into|as)\s+([a-z/]+)|\s*(?:=|->|→)\s*([a-z/]+))?$"#)
+        pattern: #"^(-?[\d,]*\.?\d+)\s*([a-zµμ/]+)(?:\s+(?:to|in|into|as)\s+([a-zµμ/]+)|\s*(?:=|->|→)\s*([a-zµμ/]+))?$"#)
 
     struct Parsed: Equatable { let amount: Double; let from: String; let to: String? }
 
